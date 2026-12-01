@@ -17,7 +17,7 @@ MODELS=$WORK/models/v1
 mkdir -p "$TABLES" "$MODELS"
 
 for year in 2022 2023 2024; do
-  for table in task_a_main task_a_dropout task_a_sequence task_b_main task_b_sequence; do
+  for table in task_a_main task_a_fullpath task_a_dropout task_a_sequence task_b_main task_b_sequence; do
     [ -f "$TABLES/${table}_${year}.json" ] && continue
     echo "table $table $year"
     python -m outage_forecast.reproduce table "$table" --year "$year" \
