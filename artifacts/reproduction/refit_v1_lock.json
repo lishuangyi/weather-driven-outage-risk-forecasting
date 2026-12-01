@@ -7,11 +7,19 @@
     "tables_identical": "18/18",
     "exported_model_files_identical": "126/126",
     "exported_config_identical": "yes, after replacing the run-2 model directory name",
-    "scope": "same machine, driver and package versions; other GPUs or versions are not checked"
+    "scope": "same machine, driver and package versions; other GPUs or versions are not checked",
+    "fresh_table_rebuild": {
+      "tables_identical": "18/18",
+      "seconds": 2788,
+      "peak_rss_gb": 4.77,
+      "note": "all 18 tables rebuilt in an empty directory in one invocation after the lock, compared by table_sha256"
+    }
   },
   "wall_clock_s": {
-    "run_2_from_scratch": 4378,
-    "note": "run 1 reused tables built before the final run, 2968 s"
+    "fits_run_1": 2507,
+    "fits_run_2": 2779,
+    "tables_fresh": 2788,
+    "note": "run 1 built 3 tables and run 2 built 9 (the rest were resumed from earlier invocations of the same script); both fitted all 14 members; whole run-2 invocation 4378 s"
   },
   "peak_rss_gb_whole_run": [
     8.27,

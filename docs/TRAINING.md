@@ -1,8 +1,13 @@
 # Reference model: training from scratch
 
 The frozen ensemble (`models/`, see [MODEL.md](MODEL.md)) was built with the original experiment code. That code
-spans many scripts and caches and is not part of this repository. `outage_forecast.reference` is a clean
-replacement that you can run end to end: one feature table, one fixed recipe and a chronological protocol.
+spans many scripts and caches and is not part of this repository. There are two training paths here:
+
+- **Re-fit of the v1 ensemble** (`make refit`): every member of the frozen ensemble rebuilt from the public inputs
+  with the recovered recipes; two builds on one machine gave identical files; the outputs differ from the frozen
+  weights by measured amounts ([REPRODUCTION.md](REPRODUCTION.md)).
+- **Reference trainer** (this page): `outage_forecast.reference`, a clean replacement that you can run end to end:
+  one feature table, one fixed recipe and a chronological protocol.
 
 ```bash
 python scripts/download_artifacts.py training full-2025     # 2022–2025 full-year inputs (≈1.1 GB)

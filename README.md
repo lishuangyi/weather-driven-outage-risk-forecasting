@@ -44,14 +44,20 @@ make predict          # out/predictions.csv: 618,240 forecasts, about 1 min on C
 make warehouse        # out/warehouse.duckdb: features, labels, quality checks, scores
 ```
 
-Two entry points:
+Three entry points:
 
 - **Frozen inference** (`make predict`, `infer.py`): the v1.0.0 ensemble, a GRU history network and XGBoost Tweedie
   trees with fallbacks for missing radar, weather or outage history ([docs/MODEL.md](docs/MODEL.md),
   [docs/MISSING_INPUTS.md](docs/MISSING_INPUTS.md)). Its outputs are reproducible from the released weights; the
   experiment code that trained it is not included.
+- **Re-fit of the v1 ensemble** (`make refit`, GPU): rebuilds all 14 members from the public 2022–2024 inputs with
+  the recovered recipes and writes `configs/inference_refit_v1.json`. Two builds on one machine gave byte-identical
+  models. Its outputs differ from the frozen weights (the training-time weather was not recovered); in a
+  retrospective 2025 replay it scores 54.56 / 73.51 against 54.88 / 73.44 for the frozen ensemble, whose members and
+  weights it inherits ([docs/REPRODUCTION.md](docs/REPRODUCTION.md)). The 40-county training inputs are not yet a
+  release asset.
 - **Training from scratch** (`make train`): the reference trainer, one XGBoost model per task on the SQL training
-  table ([docs/TRAINING.md](docs/TRAINING.md)). This is the training path the repository can reproduce.
+  table ([docs/TRAINING.md](docs/TRAINING.md)).
 
 ## What the repository shows
 

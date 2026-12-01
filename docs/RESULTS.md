@@ -104,6 +104,22 @@ These are v2 results, after a fix on 2026-11-18. The v1 results were withdrawn b
 zeros. [TRAINING.md](TRAINING.md) has the protocol, the selection table, the monthly results and the revision
 history.
 
+### Re-fit of the v1 ensemble from public data
+
+The v1 members re-fitted from the published 2022–2024 inputs with the recovered recipes
+([REPRODUCTION.md](REPRODUCTION.md)), scored once on 2025 in a pre-registered run against the frozen ensemble on the
+same requests and truth (paired 7-day block bootstrap, 2,000 resamples):
+
+| Window | Re-fit A / B | Frozen A / B | Re-fit − frozen, A | Re-fit − frozen, B |
+|---|---:|---:|---:|---:|
+| 2025 full year | 54.56 / 73.51 | 54.88 / 73.44 | −0.32 [−0.68, +0.02] | +0.07 [−0.07, +0.26] |
+| June–August 2025 (selection window of v1) | 54.06 / 75.30 | 54.45 / 75.13 | −0.38 [−1.15, +0.41] | +0.17 [−0.003, +0.30] |
+| other 9 months | 54.67 / 72.77 | 55.00 / 72.75 | −0.32 [−0.67, −0.01] | +0.02 [−0.18, +0.27] |
+
+The re-fit used 2022–2024 labels only but inherits the members and weights that v1 selected on June–August 2025 and
+a fallback decision informed by January–May 2025, so this is a retrospective reproduction check, not an independent
+test. Persistence and frozen − persistence intervals: [REPRODUCTION.md](REPRODUCTION.md#ensemble-on-2025-one-locked-run).
+
 ## 6. Calibration and events
 
 The predicted risk is calibrated below 0.5 and over-confident above it. In the top bin, Task A predicts 0.98 and

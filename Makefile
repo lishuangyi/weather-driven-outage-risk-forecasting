@@ -16,7 +16,7 @@ warehouse:        ## DuckDB warehouse of the inputs + scores of out/predictions.
 	PYTHONPATH=src $(PY) -m outage_forecast.warehouse build --input-dir $(INPUT) --predictions $(OUT) --db out/warehouse.duckdb
 sql-smoke:        ## DuckDB warehouse on the 2-day fixture, scored with the recorded predictions; needs no model files
 	PYTHONPATH=src $(PY) -m outage_forecast.warehouse build --input-dir tests/fixtures/mini_input --predictions tests/fixtures/expected_predictions.parquet --db out/smoke.duckdb
-refit:            ## re-fit the v1 ensemble from the published inputs (GPU, about 1 h): configs/inference_refit_v1.json
+refit:            ## re-fit the v1 ensemble from the public inputs + 40-county training inputs (GPU, about 1-1.5 h): configs/inference_refit_v1.json
 	bash scripts/reproduce_v1.sh
 train:            ## reference model from scratch: needs `python scripts/download_artifacts.py training full-2025` (≈3 min on GPU)
 	PYTHONPATH=src $(PY) -m outage_forecast.reference train
