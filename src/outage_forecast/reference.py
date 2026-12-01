@@ -17,8 +17,8 @@ What each window did: 2023 is the selection window. 2025 is a retrospective repl
 Cut-offs: every fit or selection set has a cut-off C (1 January of the next period); it keeps only examples whose target
 lies before C, labelled from the outage versions published before C (gold.labels_as_of), so neither a target nor a late
 correction can cross the boundary.
-Legacy entry point: `train` loads all four years, 2025 included, at the start; new experiments use the explicit
-prepare / fit / predict / evaluate chain instead.
+Legacy entry point: `train` loads all four years, 2025 included, at the start, so new experiments will use an explicit
+prepare / fit / predict / evaluate chain (planned, docs/ROADMAP.md) instead.
 Scores use the warehouse metric (sql/scoring), next to the persistence baseline and, when its predictions file is
 given, the frozen ensemble.
 """
