@@ -7,7 +7,11 @@
   "training_inputs": {
     "weather": "published input directories input_<year>_full (all 40 counties, 00Z and previous-day 18Z runs)",
     "outages_radar_mcc": "data_pipeline/assemble_inputs.py --training: EAGLE-I counts of the 40 counties from 1 January of the previous year to the end of the year, MRMS frame statistics of the 40 counties, the 40 denominators of configs/inference.json",
-    "years": [2022, 2023, 2024]
+    "years": [
+      2022,
+      2023,
+      2024
+    ]
   },
   "status_levels": {
     "artifact-identical": "the file's SHA-256 equals the frozen artifact",
@@ -17,9 +21,17 @@
   },
   "gates": {
     "panel": "Task A: every 00Z issue of 2024 (training year; functional regression, not generalization evidence), 40 counties, rows kept by the training filter",
-    "member": {"max_abs_dx": 1e-6, "max_abs_drisk": 1e-3, "compared": "raw member output on the proportion scale before clipping and blending, and the four architecture risks"},
+    "member": {
+      "max_abs_dx": 1e-06,
+      "max_abs_drisk": 0.001,
+      "compared": "raw member output on the proportion scale before clipping and blending, and the four architecture risks"
+    },
     "repeatability": "two fits with identical inputs and seed; a difference between them makes the comparison inconclusive (tolerances are not widened)",
-    "ensemble": {"max_abs_dscore_per_task": 0.05, "compared": "re-fitted vs frozen ensemble rescored on the same inputs, requests, truth and evaluator, in one locked run of the 2025 replay after every member is fixed"}
+    "ensemble": {
+      "max_abs_dscore_per_task": 0.05,
+      "compared": "re-fitted vs frozen ensemble rescored on the same inputs, requests, truth and evaluator, in one locked run of the 2025 replay after every member is fixed"
+    },
+    "role": "diagnostics, reported for every member; not acceptance criteria (see goal)"
   },
   "members": {
     "task_a_joint_tree": {
@@ -32,14 +44,68 @@
       "order_of_operations": "the training filter is applied BEFORE the 35 path features are computed (rolling and differencing along the remaining leads of each county and issue), as in the archived code; inference computes them on complete paths",
       "chunks": "one chunk per fit year, 2022, 2023, 2024 in that order, rows sorted by (county, issue, lead) within a chunk, fed to an xgboost.QuantileDMatrix through a DataIter, max_bin 64, unit weights",
       "label": "1000 * min(truth, 0.03)",
-      "params": {"tree_method": "hist", "device": "cuda", "nthread": 4, "seed": 42, "eta": 0.05, "max_depth": 6, "min_child_weight": 5, "subsample": 0.9, "colsample_bytree": 0.9, "max_bin": 64, "objective": "reg:tweedie", "tweedie_variance_power": 1.35},
+      "params": {
+        "tree_method": "hist",
+        "device": "cuda",
+        "nthread": 4,
+        "seed": 42,
+        "eta": 0.05,
+        "max_depth": 6,
+        "min_child_weight": 5,
+        "subsample": 0.9,
+        "colsample_bytree": 0.9,
+        "max_bin": 64,
+        "objective": "reg:tweedie",
+        "tweedie_variance_power": 1.35
+      },
       "rounds": 600,
-      "output": "booster / 1000, clipped to [0, 1] at inference"
+      "output": "booster / 1000, clipped to [0, 1] at inference",
+      "result_2026_12_01": {
+        "status": "re-fitted, not numerically reproduced",
+        "rows": 1496357,
+        "label_mean": 1.16147561,
+        "frozen_base_score": 1.1614757,
+        "repeat_runs": "byte-identical model files",
+        "frozen_thresholds_among_rebuilt_cuts": "6744 / 8021",
+        "panel_2024_all_counties": {
+          "mean_abs_dx": 9.97e-05,
+          "max_abs_dx": 0.015
+        },
+        "member_alone_score_2024_five_counties": {
+          "frozen": 71.138,
+          "refit": 70.69,
+          "persistence": 49.751,
+          "correlation": 0.996474
+        }
+      }
     }
   },
   "assumptions": [
-    {"id": "A1", "member": "all", "detail": "outage history before 1 January of the previous year is not read (the archived builder used the previous calendar year plus the current one)"},
-    {"id": "A2", "member": "all", "detail": "the 35 neighbour denominators are the constants pinned in configs/inference.json; their derivation was not recovered"},
-    {"id": "A3", "member": "all", "detail": "training software versions were not archived; the repository's pinned versions are used (xgboost 3.4.1, torch 2.11)"}
-  ]
+    {
+      "id": "A1",
+      "member": "all",
+      "detail": "outage history before 1 January of the previous year is not read (the archived builder used the previous calendar year plus the current one)"
+    },
+    {
+      "id": "A2",
+      "member": "all",
+      "detail": "the 35 neighbour denominators are the constants pinned in configs/inference.json; their derivation was not recovered"
+    },
+    {
+      "id": "A3",
+      "member": "all",
+      "detail": "training software versions were not archived; the repository's pinned versions are used (xgboost 3.4.1, torch 2.11)"
+    }
+  ],
+  "goal": {
+    "decided": "2026-12-01, by the owner, after the Task A joint tree was re-fitted",
+    "target": "an executable training chain from the published (public) data: training inputs -> re-fitted members -> configuration -> inference -> scores, runnable from a clean checkout; released as a versioned re-fit of v1 next to the frozen v1.0.0, which stays the reference",
+    "not_a_target": "numerical identity with the frozen weights; the training-time weather of 2022-2024 and the cached matrices were not recovered, so member differences are reported, not gated",
+    "acceptance": [
+      "every member of every inference route re-fitted by the chain, or listed as not covered",
+      "two runs of the chain give the same artifacts (or the difference is reported)",
+      "member diagnostics against the frozen weights reported (gates below, as diagnostics)",
+      "ensemble scores of the re-fit and of the frozen v1.0.0 on the same inputs, requests, truth and evaluator, reported with paired intervals; 2025 only in one locked run after every member is fixed"
+    ]
+  }
 }
