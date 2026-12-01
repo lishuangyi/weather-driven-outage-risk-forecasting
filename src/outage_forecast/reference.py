@@ -3,17 +3,22 @@
     python -m outage_forecast.reference train            # 3 stages below, writes models/reference/ and the report
     python -m outage_forecast.reference predict --input-dir data/inputs/input_2025 --output out/reference.csv
 
-This is the clean, reproducible counterpart of the frozen ensemble (whose weights come from the original experiment
-code): one documented recipe, one feature table (gold.examples, built in SQL), fixed hyper-parameters and a
-chronological protocol in which every number is computed on data the model has not been fitted or tuned on.
+A from-scratch counterpart of the frozen ensemble (whose weights come from the original experiment code): one
+documented recipe, one feature table (gold.examples, built in SQL), fixed hyper-parameters and a chronological split.
 
   1. selection   fit 2022, score 2023 with the challenge metric -> per task: variant and number of boosting rounds
                  variants: 'plain' Tweedie regression of the outage share, or 'anchored' = the same with the
                  persistence forecast as base margin (log link), so the trees learn a multiplicative change to it
-  2. test        fit 2022-2023 with those rounds, score 2024 -> test score (2024 untouched until here)
-  3. final       fit 2022-2024 with those rounds, score 2025 -> the saved model; 2025 was never used by this recipe
-Purging: every fit or selection set has a cut-off C (1 January of the next period); it keeps only examples whose target
-AND whose label publication time lie before C, so neither a target nor a late correction can cross the boundary.
+  2. test        fit 2022-2023 with those rounds, score 2024 -> test score
+  3. final       fit 2022-2024 with those rounds, score 2025 -> the saved model
+What each window did: 2023 is the selection window. 2025 is a retrospective replay, not an untouched test: after the
+2025 scores had been seen, the selection metric (Tweedie log-likelihood -> challenge score) and the candidate recipes
+(plain only -> plain and anchored) were changed (docs/TRAINING.md, revision history).
+Cut-offs: every fit or selection set has a cut-off C (1 January of the next period); it keeps only examples whose target
+lies before C, labelled from the outage versions published before C (gold.labels_as_of), so neither a target nor a late
+correction can cross the boundary.
+Legacy entry point: `train` loads all four years, 2025 included, at the start; new experiments use the explicit
+prepare / fit / predict / evaluate chain instead.
 Scores use the warehouse metric (sql/scoring), next to the persistence baseline and, when its predictions file is
 given, the frozen ensemble.
 """
