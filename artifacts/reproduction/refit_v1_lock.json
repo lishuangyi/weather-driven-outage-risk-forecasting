@@ -389,5 +389,20 @@
       "peak_rss_gb": 6.47,
       "peak_vram_gb": null
     }
+  },
+  "cold_run": {
+    "date": "2026-12-01",
+    "commit": "26ac0e3",
+    "setup": "fresh git clone, new virtual environment from requirements/cuda.txt + dev.txt, empty WORK and models/refit-v1; training-40c extracted by scripts/download_artifacts.py from the prepared archive; published 2022-2025 inputs copied",
+    "checks": {
+      "lint": "ok",
+      "tests": "106 passed, 1 skipped (needs the 2025 summer input, not copied)",
+      "sql_smoke": "ok"
+    },
+    "make_refit_seconds": 4804,
+    "peak_rss_gb": 8.49,
+    "tables_identical": "18/18",
+    "model_files_identical": "126/126",
+    "exported_config": "identical to the committed configs/inference_refit_v1.json"
   }
 }

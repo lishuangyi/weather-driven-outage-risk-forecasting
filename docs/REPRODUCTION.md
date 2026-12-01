@@ -32,7 +32,7 @@ python infer.py --input-dir data/inputs/input_2025_full --output out/refit_2025.
 The `training-40c` asset (99 MB, with a `NOTICE.md` of sources and licences) belongs to release v1.3.0, which is
 prepared but not yet published; until then the inputs need a local build of the data pipeline. CPU users can
 download the re-fitted models instead of fitting them (`download_artifacts.py refit-models`). `make refit` needs a CUDA GPU (6 GB was enough; the GRU fits peaked at 2 GB), about 9 GB of RAM
-and 10 GB of disk. On an i7-9750H with an RTX 2060 the 18 tables took 46 min and the 14 fits 42–46 min.
+and 10 GB of disk. On an i7-9750H with an RTX 2060 the 18 tables took 46 min and the 14 fits 42–46 min (80 min in one cold run).
 Table and fit steps write a JSON receipt (rows, seconds, peak memory, SHA-256) and are skipped when their receipt
 exists, so an interrupted run resumes; skipping does not re-check the output files. Export runs every time.
 
@@ -54,6 +54,10 @@ exported model files (126/126); the configurations are identical after normalisi
 ([`artifacts/reproduction/refit_v1_lock.json`](../artifacts/reproduction/refit_v1_lock.json)).
 Both builds resumed some tables from earlier invocations, so all 18 tables were then built once more in a fresh
 directory in one invocation: every SHA-256 matched (46 min, peak 4.8 GB RAM).
+A cold run then started from a fresh clone (commit `26ac0e3`) with a new virtual environment from
+`requirements/cuda.txt`, the `training-40c` archive and an empty work directory: `make refit` took 80 min (peak
+8.5 GB RAM) and reproduced all 18 tables, all 126 model files and the committed `configs/inference_refit_v1.json`
+byte for byte; lint, tests and the SQL smoke test passed.
 Stack: NVIDIA driver 621.40, CUDA 12.8, xgboost 3.4.1, torch 2.11.0+cu128, cupy 14.2.0, Python 3.12.13 under WSL2.
 Other GPUs, drivers or package versions were not checked and may give slightly different models.
 
@@ -164,4 +168,4 @@ prediction files and of the inputs).
 | member diagnostics against the frozen weights | reported above |
 | ensemble scores on 2025, one locked run | reported above |
 | numerical identity with the frozen weights | not reached; not a goal (training-time weather not recovered) |
-| run from a clean checkout | pending: release v1.3.0 (training inputs and re-fitted models) prepared, not yet published; cold run in a fresh clone pending |
+| run from a clean checkout | cold run in a fresh clone reproduced every file (with the prepared archive); public download pending until release v1.3.0 is published |
