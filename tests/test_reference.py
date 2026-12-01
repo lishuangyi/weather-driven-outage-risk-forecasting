@@ -1,5 +1,5 @@
 """Reference trainer: training set from the warehouse, purging, prediction output format."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import polars as pl
@@ -79,15 +79,60 @@ def _rows_using(frame, observed):
                         & (pl.col('target_s') >= t) & (pl.col('target_s') < t + 900))
 
 
-def test_late_correction_is_purged_from_training(fixture_copy):
-    before = _rows_using(labelled(examples(FIXTURE), before=CUTOFF), OBSERVED)
-    assert before.height > 0
-    _add_revision(fixture_copy, '48201', OBSERVED, datetime(2025, 7, 12, tzinfo=timezone.utc), 99_999.0)
-    frame = examples(fixture_copy)
-    corrected = _rows_using(frame, OBSERVED)
-    assert corrected[LABEL].round(6).unique().to_list() == [round(99_999.0 / 1_827_686, 6)]   # final truth = correction
-    assert _rows_using(labelled(frame, before=CUTOFF), OBSERVED).height == 0                    # but not before C
-    assert _rows_using(labelled(frame), OBSERVED).height == corrected.height                   # retrospective use
+def _training_set(input_dir):
+    """Labelled examples before CUTOFF, labels as known at CUTOFF, in a canonical order."""
+    return labelled(examples(input_dir, cutoff=CUTOFF), before=CUTOFF).select(
+        'task', 'county', 'issue_s', 'target_s', LABEL).sort('task', 'county', 'issue_s', 'target_s')
+
+
+AFTER_CUTOFF = datetime(2025, 7, 12, tzinfo=timezone.utc)
+
+
+def test_late_correction_leaves_the_training_set_unchanged(fixture_copy):
+    """A correction published after C changes the final truth, but not the keys, labels or size of the set before C."""
+    reference = _training_set(FIXTURE)
+    assert _rows_using(reference, OBSERVED).height > 0
+    assert reference.filter(pl.col('task') == 'A').height > 0
+    _add_revision(fixture_copy, '48201', OBSERVED, AFTER_CUTOFF, 99_999.0)
+    assert _training_set(fixture_copy).equals(reference)
+    final = _rows_using(examples(fixture_copy), OBSERVED)
+    assert final[LABEL].round(6).unique().to_list() == [round(99_999.0 / 1_827_686, 6)]   # final truth = correction
+    assert _rows_using(labelled(examples(fixture_copy)), OBSERVED).height == final.height   # retrospective use
+
+
+def test_late_blank_revision_leaves_the_training_set_unchanged(fixture_copy):
+    reference = _training_set(FIXTURE)
+    _add_revision(fixture_copy, '48201', OBSERVED, AFTER_CUTOFF, None)
+    assert _training_set(fixture_copy).equals(reference)
+    final = _rows_using(examples(fixture_copy), OBSERVED)
+    assert final.height > 0 and final[LABEL].null_count() == final.height                 # final truth: now missing
+
+
+def test_late_exact_task_b_record_leaves_the_training_set_unchanged(fixture_copy):
+    """A native 5-minute record published after C replaces the held 15-minute value only in the final truth."""
+    reference = _training_set(FIXTURE)
+    exact = OBSERVED + timedelta(minutes=5)
+    _add_revision(fixture_copy, '48201', exact, AFTER_CUTOFF, 99_999.0)
+    assert _training_set(fixture_copy).equals(reference)
+    final = examples(fixture_copy).filter((pl.col('task') == 'B') & (pl.col('county') == '48201')
+                                          & (pl.col('target_s') == exact.timestamp()))
+    assert final.height > 0
+    assert final[LABEL].round(6).unique().to_list() == [round(99_999.0 / 1_827_686, 6)]
+
+
+def test_blank_revision_before_the_cutoff_keeps_the_label_missing(fixture_copy):
+    """The latest version before C is blank: the label is missing as of C (an older value is not reused)."""
+    _add_revision(fixture_copy, '48201', OBSERVED, datetime(2025, 7, 9, 13, 0, tzinfo=timezone.utc), None)
+    rows = _rows_using(examples(fixture_copy, cutoff=CUTOFF), OBSERVED)
+    assert rows.height > 0 and rows[LABEL].null_count() == rows.height
+    assert _rows_using(_training_set(fixture_copy), OBSERVED).height == 0
+
+
+def test_correction_before_the_cutoff_is_used(fixture_copy):
+    _add_revision(fixture_copy, '48201', OBSERVED, datetime(2025, 7, 9, 13, 0, tzinfo=timezone.utc), 99_999.0)
+    rows = _rows_using(_training_set(fixture_copy), OBSERVED)
+    assert rows.height > 0
+    assert rows[LABEL].round(6).unique().to_list() == [round(99_999.0 / 1_827_686, 6)]
 
 
 def test_blank_latest_revision_makes_the_label_missing(fixture_copy):
@@ -99,6 +144,6 @@ def test_blank_latest_revision_makes_the_label_missing(fixture_copy):
 
 
 def test_targets_after_the_cutoff_are_purged():
-    frame = labelled(examples(FIXTURE), before=CUTOFF)
+    frame = labelled(examples(FIXTURE, cutoff=CUTOFF), before=CUTOFF)
     assert frame.height > 0
     assert (frame['target_s'] < CUTOFF).all() and (frame['truth_published_s'] < CUTOFF).all()

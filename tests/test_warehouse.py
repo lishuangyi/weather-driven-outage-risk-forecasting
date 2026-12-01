@@ -97,3 +97,16 @@ def test_radar_frame_from_after_the_issue_is_ignored(fixture_copy):
     pl.concat([r, bad.cast(r.schema)]).write_parquet(path)
     q = f"SELECT * FROM gold.radar_as_of WHERE county = '48201' AND issue_s = {issue.timestamp()}"
     assert to_polars(build(FIXTURE).sql(q)).equals(to_polars(build(fixture_copy, on_fail='continue').sql(q)))
+
+
+# ---------------------------------------------------------------- MCC contract (brief 4.3), as outage_forecast.inputs
+@pytest.mark.parametrize('total, message', [(1_827_687, 'differs from the fixed MCC'), (1_827_686.5, 'not a whole number')])
+def test_official_mcc_must_match_the_configuration(fixture_copy, total, message):
+    path = fixture_copy / 'mcc' / 'MCC.parquet'
+    mcc = pl.read_parquet(path)
+    mcc = mcc.with_columns(pl.col('total_customers').cast(pl.Float64))
+    mcc = mcc.with_columns(pl.when(pl.col('county_fips').cast(pl.String).str.zfill(5) == '48201').then(total)
+                           .otherwise(pl.col('total_customers')).alias('total_customers'))
+    mcc.write_parquet(path)
+    with pytest.raises(QualityError, match=message):
+        build(fixture_copy)

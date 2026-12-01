@@ -28,6 +28,17 @@ checks AS (
     SELECT 'customers: non-positive or duplicate county total', 'error', count(*), any_value(county)
     FROM (SELECT county FROM silver.customers GROUP BY county HAVING count(*) > 1 OR min(total_customers) <= 0)
     UNION ALL
+    -- same contract as outage_forecast.inputs.read_mcc: a whole number, and the fixed value for an official county
+    SELECT 'customers: total is not a whole number', 'error', count(*), any_value(county_fips::VARCHAR)
+    FROM bronze.customers
+    WHERE TRY_CAST(trim(total_customers::VARCHAR) AS DOUBLE) IS NULL
+       OR TRY_CAST(trim(total_customers::VARCHAR) AS DOUBLE) <> floor(TRY_CAST(trim(total_customers::VARCHAR) AS DOUBLE))
+    UNION ALL
+    SELECT 'customers: official county total differs from the fixed MCC', 'error', count(*),
+           any_value(c.county || ' ' || c.total_customers || ' <> ' || m.total_customers)
+    FROM silver.customers c JOIN ref.official_mcc m USING (county)
+    WHERE c.total_customers <> m.total_customers
+    UNION ALL
     -- outages
     SELECT 'outages: negative or non-numeric customers_out', 'error', count(*), any_value(county || ' ' || ts_s)
     FROM silver.outage_versions o JOIN bronze.outages b ON b.file_row_number = o.row_id

@@ -69,3 +69,46 @@ def test_coverage_accounts_for_every_requested_case(expected, tmp_path):
     assert req == expected.height == scored + no_truth + invalid
     assert scored == con.execute('SELECT count(*) FROM gold.score_cohort').fetchall()[0][0]
     assert no_truth > 0                     # the fixture has blank records, so some targets have no truth
+
+
+# ---------------------------------------------------------------- scoring input contract (brief 4.3)
+X0 = {'ARC01': 0.001, 'ARC02': 0.00117, 'ARC03': 0.00143, 'ARC04': 0.0016}
+
+
+def _risk(x: pl.Expr) -> pl.Expr:
+    x0 = pl.col('architecture_id').replace_strict(X0).cast(pl.Float64)
+    return 1 / (1 + (-(4000 * (x - x0)).clip(-700, 700)).exp())
+
+
+def _failed(con) -> list[str]:
+    return [n for (n,) in con.execute("SELECT check_name FROM gold.prediction_checks WHERE status = 'FAIL'").fetchall()]
+
+
+def test_predicted_x_must_be_shared_by_the_architectures(expected, tmp_path):
+    """One architecture gets another predicted_x, with a consistent risk: only the shared-x check fails."""
+    first = pl.int_range(pl.len()) == 0
+    broken = expected.with_columns(pl.when(first).then(pl.col('predicted_x') + 1e-6).otherwise(pl.col('predicted_x'))
+                                   .alias('predicted_x'))
+    broken = broken.with_columns(pl.when(first).then(_risk(pl.col('predicted_x'))).otherwise(pl.col('predicted_risk'))
+                                 .alias('predicted_risk'))
+    with pytest.raises(PredictionError, match='predicted_x differs between architectures'):
+        build(FIXTURE, predictions=_write(broken, tmp_path))
+    con = build(FIXTURE, predictions=_write(broken, tmp_path), on_fail='continue')
+    assert _failed(con) == ['predicted_x differs between architectures']
+
+
+def test_predicted_risk_must_follow_the_architecture_mapping(expected, tmp_path):
+    first = pl.int_range(pl.len()) == 0
+    broken = expected.with_columns(pl.when(first).then(1 - pl.col('predicted_risk')).otherwise(pl.col('predicted_risk'))
+                                   .alias('predicted_risk'))
+    con = build(FIXTURE, predictions=_write(broken, tmp_path), on_fail='continue')
+    assert _failed(con) == ['predicted_risk does not match the architecture mapping']
+    with pytest.raises(PredictionError, match='does not match the architecture mapping'):
+        build(FIXTURE, predictions=_write(broken, tmp_path))
+
+
+def test_recorded_predictions_satisfy_the_contract(expected):
+    risk_error = expected.select((pl.col('predicted_risk') - _risk(pl.col('predicted_x'))).abs().max()).item()
+    assert risk_error < 1e-9
+    assert expected.group_by('task_id', 'county_fips', 'issue_time', 'target_time').agg(
+        pl.col('predicted_x').n_unique().alias('n'))['n'].max() == 1
