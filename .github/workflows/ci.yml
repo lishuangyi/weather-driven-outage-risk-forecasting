@@ -24,7 +24,7 @@ jobs:
           python -m pip install -r requirements/cpu.txt -r requirements/dev.txt
           python -m pip install -e . --no-deps
       - name: Lint
-        run: python -m ruff check src tests scripts docs/diagrams
+        run: python -m ruff check src tests scripts docs/diagrams demo data_pipeline infer.py
       - name: SQL smoke test (no model files)
         run: make sql-smoke PY=python
       - name: Cache models

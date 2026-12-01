@@ -31,4 +31,4 @@ demo:             ## one-week demo with summary page (out/demo/summary.html)
 test:
 	$(PY) -m pytest -q
 lint:
-	$(PY) -m ruff check src tests scripts docs/diagrams
+	$(PY) -m ruff check src tests scripts docs/diagrams demo data_pipeline infer.py

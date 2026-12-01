@@ -29,7 +29,6 @@ import argparse
 import hashlib
 import html
 import json
-import math
 import platform
 import shutil
 import subprocess
@@ -231,6 +230,7 @@ def infer(run: Run, data: Path, device: str) -> int:
 def check_output(run: Run, data: Path) -> bool:
     import numpy as np
     import polars as pl
+
     from outage_forecast.config import Config
     print('4. Output check', flush=True)
     config = Config.load()
@@ -332,6 +332,7 @@ def write_summary(run: Run) -> None:
     if run.charts:
         try:
             import charts
+
             from outage_forecast.config import Config
             chart_html = charts.section(run.charts, COUNTY_NAMES, {a: float(v) for a, v in Config.load()['risk']['x0'].items()})
         except Exception as error:  # noqa: BLE001
@@ -481,6 +482,7 @@ def page(s: dict, chart_html: str = '') -> str:
 def select(run: Run, data: Path, args) -> Path | None:
     """Apply --counties / --start / --end / --tasks / --generate-requests; None when the selection is impossible."""
     import select_requests
+
     from outage_forecast.config import Config
     try:
         used, info = select_requests.prepare(data, run.out, args, Config.load())

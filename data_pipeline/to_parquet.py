@@ -6,7 +6,6 @@ Request keys stay strings (they are written back unchanged); times become UTC da
 as null; FIPS codes strings. infer.py reads either format and produces identical predictions.
 """
 import argparse
-import sys
 from pathlib import Path
 
 import polars as pl

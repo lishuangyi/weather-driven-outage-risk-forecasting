@@ -26,7 +26,6 @@ from typing import Any, Iterable, Mapping
 
 import numpy as np
 
-
 UTC = dt.timezone.utc
 GRID_X0_M = -2697520.142522
 GRID_Y0_M = -1587306.152443

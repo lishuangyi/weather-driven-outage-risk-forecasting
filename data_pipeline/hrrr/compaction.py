@@ -22,7 +22,6 @@ from typing import Any, TypeAlias
 
 import polars as pl
 
-
 PathLike: TypeAlias = str | Path
 TableSource: TypeAlias = PathLike | Sequence[PathLike] | pl.LazyFrame | pl.DataFrame
 

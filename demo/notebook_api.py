@@ -27,9 +27,8 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [p for p in (str(Path(__file__).resolve().parent),) if p not in sys.path]
 
-import polars as pl  # noqa: E402
-
 import charts  # noqa: E402
+import polars as pl  # noqa: E402
 import run_demo  # noqa: E402
 
 pl.Config.set_fmt_str_lengths(400)        # the check details are sentences: show them whole
@@ -179,6 +178,7 @@ class Result:
         import matplotlib.pyplot as plt
         from matplotlib.lines import Line2D
         from matplotlib.patches import Patch
+
         from outage_forecast.config import Config
         entry = self.series().get(task)
         if not entry:
@@ -253,6 +253,7 @@ class Result:
     def summary_page(self, height: int = 900):
         """The run's summary.html (the page the command-line tool writes) inside the notebook."""
         import html
+
         from IPython.display import HTML
         page = (self.out / 'summary.html').read_text(encoding='utf-8')
         return HTML(f'<div><iframe srcdoc="{html.escape(page, quote=True)}" style="width:100%;height:{height}px;border:0"></iframe></div>')
