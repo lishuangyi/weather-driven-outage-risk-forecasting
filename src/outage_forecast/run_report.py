@@ -398,7 +398,7 @@ METHOD = {'model': 'model (max predicted share)', 'persistence': 'near-threshold
 
 def table_alerts(r: dict, ctx: dict) -> str:
     a = ctx['alerts']
-    rows = ['| Budget (per county, 30 days) | Score | Alerts issued (per county, 30 days) | Hits / verified alerts '
+    rows = ['| Nominal budget (cutoff fitted on June–August) | Score | Alerts actually issued (per county, 30 days) | Hits / verified alerts '
             '| Precision | Matched / onsets | Recall | Median lead |', '|---|---|---:|---:|---:|---:|---:|---:|']
     for budget, e in a['budgets'].items():
         for m in a['protocol']['methods']:
@@ -407,7 +407,7 @@ def table_alerts(r: dict, ctx: dict) -> str:
             rows.append(f"| {budget} | {METHOD[m]} | {s['alerts']} ({s['alerts_per_county_per_30_days']:.1f}) "
                         f"| {s['hits']} / {s['verified_alerts']} | {_pct(s['precision'], 0)} "
                         f"| {s['matched_onsets']} / {s['onsets_in_verified_windows']} | {_pct(s['recall'], 0)} | {lead} |")
-    rows += ['', '| Budget | Statistic | Model − persistence, 95 % CI | Model − gust, 95 % CI |', '|---|---|---|---|']
+    rows += ['', '| Nominal budget | Statistic | Model − persistence, 95 % CI | Model − gust, 95 % CI |', '|---|---|---|---|']
     for budget, e in a['budgets'].items():
         d = e['differences']
         for stat in ('recall', 'precision'):
@@ -421,7 +421,7 @@ def table_alerts(r: dict, ctx: dict) -> str:
     large = a['budgets'][str(a['protocol']['primary']['budget'])]['large_outages']
     pre = large['preceded_by_an_alert']
     rows += ['', f"Large outages ({100 * large['threshold_x']:.1f} %): {large['onsets']} onsets in September–December; "
-                 f"an alert at {a['protocol']['primary']['budget']} per 30 days came before "
+                 f"an alert at the nominal {a['protocol']['primary']['budget']} per 30 days came before "
                  f"{pre['model']} (model), {pre['persistence']} (persistence) and {pre['weather']} (gust) of them."]
     return '\n'.join(rows)
 
@@ -430,7 +430,7 @@ def table_alerts_by_county(r: dict, ctx: dict) -> str:
     a = ctx['alerts']
     budget = str(a['protocol']['primary']['budget'])
     e = a['budgets'][budget]
-    rows = [f'| County (budget {budget}) | Onsets in verified windows | Matched: model / persistence / gust '
+    rows = [f'| County (nominal budget {budget}) | Onsets in verified windows | Matched: model / persistence / gust '
             '| Alerts: model / persistence / gust | Quiet issues (eligible) |', '|---|---:|---|---|---:|']
     for fips, name in COUNTIES.items():
         d = e['by_county'][fips]

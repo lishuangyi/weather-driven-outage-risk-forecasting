@@ -1,4 +1,7 @@
-"""Alert-budget replay: how often does a budgeted daily alert come before a new outage?
+"""Fixed-threshold alert replay: how often does a daily alert come before a new outage?
+
+The cutoffs are fitted on June-August for a nominal budget and then frozen; September-December is not held to the
+budget, so the number of alerts actually issued is part of every result (alerts_per_county_per_30_days).
 
     python -m outage_forecast.alerts --input-dir data/inputs/input_2025_full \
         --predictions out/frozen_2025_full.csv --out artifacts/evaluation/alerts_2025_frozen.json

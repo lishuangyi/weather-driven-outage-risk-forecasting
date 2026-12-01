@@ -22,7 +22,7 @@ bootstrap:        ## paired block-bootstrap CI vs persistence on 2025 (needs ful
 	PYTHONPATH=src $(PY) -m outage_forecast.evaluation --input-dir data/inputs/input_2025_full --predictions $(FROZEN_2025) --name "frozen ensemble" --out artifacts/evaluation/bootstrap_2025_frozen.json
 calibration:      ## event probability next to the challenge risk: fit June-August 2025, evaluate September-December
 	PYTHONPATH=src $(PY) -m outage_forecast.calibration --input-dir data/inputs/input_2025_full --predictions $(FROZEN_2025) --out artifacts/evaluation/calibration_2025_frozen.json > /dev/null
-alerts:           ## alert-budget replay of outage onsets (Task A, ARC01): fit June-August 2025, evaluate September-December
+alerts:           ## fixed-threshold alert replay of outage onsets (Task A, ARC01): fit June-August 2025, evaluate September-December
 	PYTHONPATH=src $(PY) -m outage_forecast.alerts --input-dir data/inputs/input_2025_full --predictions $(FROZEN_2025) --out artifacts/evaluation/alerts_2025_frozen.json > /dev/null
 report:           ## versioned run report of configs/benchmark.json (needs its inputs and prediction files), then the doc tables
 	PYTHONPATH=src $(PY) -m outage_forecast.run_report run && PYTHONPATH=src $(PY) -m outage_forecast.run_report render

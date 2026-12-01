@@ -113,10 +113,11 @@ The reference model's Task A interval includes zero, so it cannot be told apart 
 
 - **Event probability.** A separate calibrated event probability improves the Brier score of Task A. It does not
   improve Task B.
-- **Alert replay.** At 4 alerts per county per 30 days, the model's alerts are right more often than those of
-  persistence or a gust score. It does not find clearly more new outages.
+- **Fixed-threshold alert replay.** With summer cutoffs for a nominal 4 alerts per county per 30 days, the model and
+  persistence each issued 2.7 in autumn. At that volume the model's alerts are right more often than persistence's,
+  but its recall of new outages is not distinguishably higher (+4.3 points, 95 % interval [−0.5, +8.8]).
 
-Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-alert-budget).
+Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-fixed-threshold-alert-replay).
 
 ## Usage
 
@@ -127,7 +128,7 @@ Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-alert-
 | Run an analysis query | `python -m outage_forecast.warehouse query sql/analysis/model_vs_persistence.sql` |
 | Train the reference model | `python scripts/download_artifacts.py training full-2025 && make train` |
 | Confidence interval vs persistence | `python -m outage_forecast.evaluation --input-dir <dir> --predictions <file.csv>` |
-| Event probability and alert-budget replay | `make calibration alerts` (needs the full-year 2025 inputs and predictions) |
+| Event probability and fixed-threshold alert replay | `make calibration alerts` (needs the full-year 2025 inputs and predictions) |
 | Versioned run report of the benchmarks | `make report` (evaluations in `configs/benchmark.json`; tables in the docs are generated from it) |
 | Demo with a summary page | `make demo` (see [docs/DEMO.md](docs/DEMO.md)) |
 | Rebuild the inputs from public archives | `bash data_pipeline/build_inputs.sh --start 2025-06-01 --end 2025-09-01` (see [docs/DATA.md](docs/DATA.md)) |
