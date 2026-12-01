@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import polars as pl
+import pytest
 
 from conftest import FIXTURE, KEYS, read_predictions
 from outage_forecast.reference import LABEL, examples, feature_names, fit, labelled, predict, write_predictions
@@ -147,3 +148,57 @@ def test_targets_after_the_cutoff_are_purged():
     frame = labelled(examples(FIXTURE, cutoff=CUTOFF), before=CUTOFF)
     assert frame.height > 0
     assert (frame['target_s'] < CUTOFF).all() and (frame['truth_published_s'] < CUTOFF).all()
+
+
+# ---------------------------------------------------------------- version order at a cut-off (review by Codex)
+def _label_as_of(input_dir, cutoff, target, task='B'):
+    con = build(input_dir)
+    rows = con.execute(f"SELECT DISTINCT truth_x FROM gold.labels_as_of({float(cutoff)!r}::DOUBLE) "
+                       f"WHERE task = '{task}' AND county = '48201' AND target_s = {target.timestamp()}").fetchall()
+    con.close()
+    assert len(rows) == 1
+    return rows[0][0]
+
+
+def _replace_observation(input_dir, observed, versions):
+    """Drop every record of 48201 at `observed`, then append `versions` = [(published, customers_out), ...] in file order."""
+    path = input_dir / 'eaglei' / 'eaglei_outages.parquet'
+    t = pl.read_parquet(path)
+    t = t.filter(~((pl.col('county_fips') == '48201') & (pl.col('timestamp') == observed)))
+    rows = pl.DataFrame({'county_fips': ['48201'] * len(versions), 'timestamp': [observed] * len(versions),
+                         'customers_out': [v for _, v in versions], 'source_record_time': [p for p, _ in versions]},
+                        schema=t.schema)
+    pl.concat([t, rows]).write_parquet(path)
+
+
+T0 = datetime(2025, 7, 9, 12, 0, tzinfo=timezone.utc)
+MCC_48201 = 1_827_686
+
+
+def test_equal_publication_times_take_the_later_delivery_row(fixture_copy):
+    _replace_observation(fixture_copy, T0, [(T0, 100.0), (T0, 200.0)])
+    assert _label_as_of(fixture_copy, CUTOFF, T0) == pytest.approx(200 / MCC_48201)
+    _replace_observation(fixture_copy, T0, [(T0, 200.0), (T0, None)])          # a later blank row wins the tie
+    assert _label_as_of(fixture_copy, CUTOFF, T0) is None
+
+
+def test_publication_time_wins_over_file_order(fixture_copy):
+    later = T0 + timedelta(hours=1)
+    _replace_observation(fixture_copy, T0, [(later, 300.0), (T0, 100.0)])       # newest version first in the file
+    assert _label_as_of(fixture_copy, CUTOFF, T0) == pytest.approx(300 / MCC_48201)
+
+
+def test_a_version_published_exactly_at_the_cutoff_is_excluded(fixture_copy):
+    at_cutoff = datetime.fromtimestamp(CUTOFF, timezone.utc)
+    _replace_observation(fixture_copy, T0, [(T0, 100.0), (at_cutoff, 500.0)])
+    assert _label_as_of(fixture_copy, CUTOFF, T0) == pytest.approx(100 / MCC_48201)
+    assert _label_as_of(fixture_copy, CUTOFF + 1, T0) == pytest.approx(500 / MCC_48201)
+
+
+def test_a_blank_exact_task_b_record_before_the_cutoff_suppresses_the_held_value(fixture_copy):
+    """Task B: a record at the exact target time decides the label even when it is blank; the 15-minute value is
+    used only when no exact record was published before the cut-off."""
+    exact = T0 + timedelta(minutes=5)
+    _replace_observation(fixture_copy, exact, [(exact, None)])
+    assert _label_as_of(fixture_copy, CUTOFF, exact) is None
+    assert _label_as_of(fixture_copy, exact.timestamp(), exact) is not None     # before it was published: held value

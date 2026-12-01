@@ -110,3 +110,14 @@ def test_official_mcc_must_match_the_configuration(fixture_copy, total, message)
     mcc.write_parquet(path)
     with pytest.raises(QualityError, match=message):
         build(fixture_copy)
+
+
+def test_requests_for_a_county_outside_the_official_set_are_rejected(fixture_copy):
+    """As outage_forecast.inputs: a request county must be official, even when the MCC file has a total for it."""
+    req_path, mcc_path = fixture_copy / 'requests' / 'forecast_requests.parquet', fixture_copy / 'mcc' / 'MCC.parquet'
+    req, mcc = pl.read_parquet(req_path), pl.read_parquet(mcc_path)
+    pl.concat([req, req.head(1).with_columns(pl.lit('48157').alias('county_fips'))]).write_parquet(req_path)
+    pl.concat([mcc, pl.DataFrame({'county_fips': ['48157'], 'total_customers': [400_000]}, schema=mcc.schema)]
+              ).write_parquet(mcc_path)
+    with pytest.raises(QualityError, match='unknown task, architecture or county'):
+        build(fixture_copy)

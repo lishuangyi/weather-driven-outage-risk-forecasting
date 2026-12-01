@@ -16,6 +16,7 @@ checks AS (
     WHERE r.task NOT IN (SELECT task FROM grid)
        OR r.arch NOT IN (SELECT arch FROM ref.architectures)
        OR r.county NOT IN (SELECT county FROM silver.customers)
+       OR r.county NOT IN (SELECT county FROM ref.official_mcc)       -- as inputs.read_requests: official counties only
     UNION ALL
     SELECT 'requests: issue hour or lead off the task grid', 'error', count(*), any_value(task || ' ' || issue_time || ' -> ' || target_time)
     FROM silver.requests r JOIN grid g USING (task)

@@ -74,22 +74,28 @@ def examples_as_of(input_dir: Path, cutoffs) -> dict:
 
     For a cut-off C the label comes from gold.labels_as_of(C): only versions published before C are considered, the
     version is chosen among them, then the label rule is applied. A revision published after C can therefore change
-    neither a label nor which examples are labelled before C. The warehouse is built once for all cut-offs.
+    neither a label nor which examples are labelled before C. The warehouse is built and the features are read once;
+    the frames of the different cut-offs share the feature columns (polars shares unchanged column buffers), only the
+    two label columns differ.
     """
+    order = 'ORDER BY e.task, e.county, e.issue_s, e.target_s'
     con = build(input_dir)
+    base = fetch(con, f'SELECT * FROM gold.examples e {order}')
     frames = {}
     for cutoff in cutoffs:
         if cutoff is None:
-            frames[cutoff] = fetch(con, 'SELECT * FROM gold.examples')
+            frames[cutoff] = base
             continue
-        frames[cutoff] = fetch(con, f"""
-            SELECT e.* REPLACE (l.truth_x AS truth_x, l.truth_published_s AS truth_published_s)
+        labels = fetch(con, f"""
+            SELECT l.truth_x, l.truth_published_s
             FROM gold.examples e
             LEFT JOIN (SELECT task, county, issue_s, target_s, any_value(truth_x) AS truth_x,
                               max(truth_published_s) AS truth_published_s
                        FROM gold.labels_as_of({float(cutoff)!r}::DOUBLE) GROUP BY ALL) l
               USING (task, county, issue_s, target_s)
-            ORDER BY e.task, e.county, e.issue_s, e.target_s""")
+            {order}""")
+        assert labels.height == base.height
+        frames[cutoff] = base.with_columns(labels[LABEL].cast(pl.Float64), labels['truth_published_s'].cast(pl.Float64))
     con.close()
     return frames
 
