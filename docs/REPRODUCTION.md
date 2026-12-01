@@ -102,6 +102,28 @@ the rebuilt cut points, and the mean weather-run age on the Task A GRU training 
 The training software versions are also unknown.
 Assumptions A1, A2, A3 and A5 in `configs/reproduction.json` list everything that was supplied rather than recovered.
 
+## Route diagnostics (2024, in-sample)
+
+`scripts/route_diagnostics.py` runs both configurations through `infer.py`'s pipeline on the 2024 inputs (a training
+year of both), records the path every request actually took, and scores both ensembles and persistence on the same
+requests. Removing one input table (predictions without it, scoring still on the full truth) forces each fallback
+route ([`artifacts/reproduction/route_diagnostics_2024*.json`](../artifacts/reproduction/)). The two configurations
+differ only in model paths and hashes: features, clipping, weights and routing are identical, and every request took
+the same route under both.
+
+| Input | Route | Task A re-fit / frozen / persistence | Task B re-fit / frozen / persistence |
+|---|---|---:|---:|
+| complete | main | 70.06 / 70.17 / 49.75 | 78.09 / 78.08 / 69.56 |
+| without radar | no-radar | 69.90 / 69.90 / 49.75 | 78.40 / 78.36 / 69.56 |
+| without weather | Task A no-weather; Task B main | 54.20 / 53.93 / 49.75 | 73.74 / 73.83 / 69.56 |
+| without outage history | no-history | 42.54 / 42.65 / 49.75 | 24.73 / 24.73 / 69.56 |
+
+Persistence is scored from the full input, so it keeps the outage history that the "without outage history" run
+lacks. On the main route the Task A gap is at the longer leads (1–6 h: +0.08; 7–24 h: −0.12; 25–48 h: −0.16), and
+0.44 % of Task A requests (1,337) fall on the other side of risk 0.5. Every route of the re-fit scores within 0.3
+points of the frozen route; no route stands out, so no implementation error was found. These are in-sample numbers
+and do not test generalization.
+
 ## Ensemble on 2025 (one locked run)
 
 Pre-registered in `configs/reproduction.json` (`replay_2025`) and run once, after the re-fit was locked (commit

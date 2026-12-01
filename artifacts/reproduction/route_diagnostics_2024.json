@@ -1,0 +1,121 @@
+{
+  "description": "In-sample route diagnostic of the re-fitted vs the frozen v1 ensemble on one input year (default 2024, a training year of both): the actual inference path of every request, then scores, persistence and risk-side flips per route and",
+  "input_dir": "input_2024_full",
+  "predictions_sha256": {
+    "frozen": "e17323ac96689d86cc2ee4867880d7cb27699046c5a217040d6645f2a64b3edc",
+    "refit": "f8cb85c27897aeae6845c8cb3ec2f4583728b1e4e06ceaa7a15626faf5b07fe4"
+  },
+  "tasks": {
+    "A": {
+      "all": {
+        "cases": 301372,
+        "positives": 25742,
+        "score_refit": 70.06238157692285,
+        "score_frozen": 70.1723581957375,
+        "score_persistence": 49.751301211404986,
+        "risk_side_flips": 1337,
+        "mean_abs_drisk": 0.005568531338408482
+      },
+      "by_route": {
+        "main": {
+          "cases": 301372,
+          "positives": 25742,
+          "score_refit": 70.06238157692285,
+          "score_frozen": 70.1723581957375,
+          "score_persistence": 49.751301211404986,
+          "risk_side_flips": 1337,
+          "mean_abs_drisk": 0.005568531338408482
+        }
+      },
+      "by_lead_band": {
+        "60-360 min": {
+          "cases": 37268,
+          "positives": 3127,
+          "score_refit": 80.36912076072524,
+          "score_frozen": 80.2922122075893,
+          "score_persistence": 74.07274592434136,
+          "risk_side_flips": 127,
+          "mean_abs_drisk": 0.0038293945477700544
+        },
+        "420-1440 min": {
+          "cases": 113612,
+          "positives": 9744,
+          "score_refit": 71.42110826471331,
+          "score_frozen": 71.53855243106526,
+          "score_persistence": 54.65886784143853,
+          "risk_side_flips": 473,
+          "mean_abs_drisk": 0.005466549876557099
+        },
+        "1500-2880 min": {
+          "cases": 150492,
+          "positives": 12871,
+          "score_refit": 66.54937651138407,
+          "score_frozen": 66.70555417064386,
+          "score_persistence": 41.61916123986104,
+          "risk_side_flips": 737,
+          "mean_abs_drisk": 0.006076202628293474
+        }
+      }
+    },
+    "B": {
+      "all": {
+        "cases": 1851524,
+        "positives": 157677,
+        "score_refit": 78.0850073010021,
+        "score_frozen": 78.08045484401495,
+        "score_persistence": 69.55900894152532,
+        "risk_side_flips": 4812,
+        "mean_abs_drisk": 0.0032763392427853765
+      },
+      "by_route": {
+        "main": {
+          "cases": 1851524,
+          "positives": 157677,
+          "score_refit": 78.0850073010021,
+          "score_frozen": 78.08045484401495,
+          "score_persistence": 69.55900894152532,
+          "risk_side_flips": 4812,
+          "mean_abs_drisk": 0.0032763392427853765
+        }
+      },
+      "by_lead_band": {
+        "5-10 min": {
+          "cases": 51416,
+          "positives": 4446,
+          "score_refit": 100.0,
+          "score_frozen": 100.0,
+          "score_persistence": 100.0,
+          "risk_side_flips": 0,
+          "mean_abs_drisk": 0.0
+        },
+        "15-60 min": {
+          "cases": 256872,
+          "positives": 21786,
+          "score_refit": 88.9165312773862,
+          "score_frozen": 88.91992295058935,
+          "score_persistence": 87.0768161797064,
+          "risk_side_flips": 599,
+          "mean_abs_drisk": 0.002645804706534208
+        },
+        "75-180 min": {
+          "cases": 566224,
+          "positives": 47440,
+          "score_refit": 78.74905440322534,
+          "score_frozen": 78.75691273063414,
+          "score_persistence": 71.87130216912416,
+          "risk_side_flips": 1419,
+          "mean_abs_drisk": 0.0030976512718300245
+        },
+        "195-360 min": {
+          "cases": 874116,
+          "positives": 75345,
+          "score_refit": 72.79012578688157,
+          "score_frozen": 72.81378932816816,
+          "score_persistence": 61.79609685853467,
+          "risk_side_flips": 2562,
+          "mean_abs_drisk": 0.0038001170090849763
+        }
+      }
+    }
+  }
+}
