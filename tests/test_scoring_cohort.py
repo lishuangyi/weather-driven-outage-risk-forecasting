@@ -112,3 +112,16 @@ def test_recorded_predictions_satisfy_the_contract(expected):
     assert risk_error < 1e-9
     assert expected.group_by('task_id', 'county_fips', 'issue_time', 'target_time').agg(
         pl.col('predicted_x').n_unique().alias('n'))['n'].max() == 1
+
+
+def test_task_b_five_and_ten_minute_labels_are_the_observation_at_the_issue(expected, tmp_path):
+    """Fixture regression evidence (brief 4.4): at +5 and +10 minutes the label falls back to the 15-minute value at the
+    issue time, which the output step forecasts with the latest observation, so prediction = label on every scorable
+    request; at +15 minutes the label is a later observation."""
+    con = build(FIXTURE, predictions=_write(expected, tmp_path))
+    rows = con.execute("""
+        SELECT l.lead_minutes::INT, l.truth_at_t, count(*), sum((p.predicted_x = l.truth_x)::INT)
+        FROM gold.labels l JOIN silver.predictions p USING (task, arch, county, issue_s, target_s)
+        WHERE l.task = 'B' AND l.lead_minutes IN (5, 10, 15) AND isfinite(l.truth_x) AND l.truth_x BETWEEN 0 AND 1
+        GROUP BY ALL ORDER BY ALL""").fetchall()
+    assert rows == [(5, False, 140, 140), (10, False, 140, 140), (15, True, 140, 0)]

@@ -188,6 +188,8 @@ def build(input_dir: Path, db: Path | str = ':memory:', predictions: Path | None
     """
     if on_fail not in ('raise', 'continue'):
         raise ValueError("on_fail must be 'raise' or 'continue'")
+    if int(lookback_minutes) < 1440:
+        raise ValueError('lookback_minutes must cover the longest rolling window (1440 minutes)')
     config = config or Config.load(verify_models=False)
     input_dir = Path(input_dir).resolve()
     final = None if str(db) == ':memory:' else Path(db)
