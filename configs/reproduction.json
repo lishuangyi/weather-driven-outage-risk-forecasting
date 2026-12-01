@@ -162,7 +162,10 @@
       "lr": 0.0008,
       "weight_decay": 0.0001,
       "q99": 0.004836270667677818,
-      "precision": "fp16 autocast with GradScaler, gradient norm clipped at 5, torch.use_deterministic_algorithms(True)"
+      "precision": "fp16 autocast with GradScaler, gradient norm clipped at 5, torch.use_deterministic_algorithms(True)",
+      "normaliser_method": "nanmean",
+      "normaliser_note": "numpy nanmean / nanstd of the float32 rows with a training label over all fit years (neural.pack). The sequences are ordered by (county, issue) over the concatenated years; with the per-year order the sampler forms other batches and the re-fitted outputs correlate at about 0.8 with the frozen network instead of 0.99997",
+      "sequence_order": "county"
     },
     "task_b_gru": {
       "kind": "gru",
@@ -182,7 +185,10 @@
       "weight_decay": 0.0001,
       "q99": 0.004836270667677818,
       "precision": "fp16 autocast with GradScaler, gradient norm clipped at 5, torch.use_deterministic_algorithms(True)",
-      "x_dtype": "float16"
+      "x_dtype": "float16",
+      "normaliser_method": "sums",
+      "sequence_order": "year",
+      "sequence_order_note": "bgru.data packs each year and concatenates: sequences ordered by year, then (county, issue)"
     },
     "task_b_shared_ladder": {
       "kind": "family",

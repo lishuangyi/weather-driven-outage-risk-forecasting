@@ -21,6 +21,9 @@ def main(argv=None) -> int:
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto', help=argparse.SUPPRESS)
     parser.add_argument('--diagnostics-json', type=Path, default=None, help=argparse.SUPPRESS)  # used by demo/run_demo.py
+    parser.add_argument('--config', type=Path, default=None,
+                        help='runtime configuration (default configs/inference.json, the frozen v1.0.0 ensemble; '
+                             'configs/inference_refit_v1.json is the ensemble re-fitted from public data)')
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', stream=sys.stderr)
     input_dir, output = args.input_dir.resolve(), args.output.resolve()
@@ -46,7 +49,9 @@ def main(argv=None) -> int:
         from .inputs import InputError  # imported after the cache locations are set (torch reads them on import)
         from .pipeline import run
         try:
-            run(input_dir, work / 'predictions.csv', args.device, diagnostics_json=diagnostics_json)
+            from .config import Config
+            config = Config.load(args.config.resolve()) if args.config else None
+            run(input_dir, work / 'predictions.csv', args.device, config=config, diagnostics_json=diagnostics_json)
         except InputError as error:
             logging.error('Inference cannot run: %s', error)
             return 2

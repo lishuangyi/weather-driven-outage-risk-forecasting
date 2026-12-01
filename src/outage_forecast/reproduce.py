@@ -353,9 +353,30 @@ def normaliser(paths: list[Path], features: list[str]) -> tuple[np.ndarray, np.n
     return mean, np.where(np.isfinite(std) & (std > 1e-6), std, 1.)
 
 
+def normaliser_nanmean(paths: list[Path], features: list[str]) -> tuple[np.ndarray, np.ndarray]:
+    """The archived neural.pack normaliser: numpy nanmean / nanstd of the float32 feature rows with a training label,
+    over all fit years at once (only those rows are held). The GRU fit is sensitive to the last bits of these values:
+    the per-year float64 sums of `normaliser` give a visibly different Task A network."""
+    raws = []
+    for q in paths:
+        f = pl.read_parquet(q, columns=['truth', 'persistence', *features])
+        ok = np.isfinite(f['truth'].to_numpy()) & np.isfinite(f['persistence'].to_numpy())
+        raw = f.select(features).to_numpy().astype(np.float32)[ok]
+        raw[~np.isfinite(raw)] = np.nan
+        raws.append(raw)
+        del f
+    raw = np.concatenate(raws)
+    del raws
+    mean = np.nan_to_num(np.nanmean(raw, axis=0), nan=0.)
+    std = np.nanstd(raw, axis=0)
+    return mean, np.where(np.isfinite(std) & (std > 1e-6), std, 1.)
+
+
 def pack_years(paths: list[Path], features: list[str], recipe: dict, config: Config, norm=None) -> dict:
     """pack() per fit year with one normaliser, concatenated (bounded memory)."""
-    mean, std = norm if norm is not None else normaliser(paths, features)
+    if norm is None:
+        norm = normaliser_nanmean(paths, features) if recipe['normaliser_method'] == 'nanmean' else normaliser(paths, features)
+    mean, std = norm
     dtype = np.float16 if recipe.get('x_dtype') == 'float16' else np.float32
     parts = []
     for q in paths:
@@ -365,6 +386,12 @@ def pack_years(paths: list[Path], features: list[str], recipe: dict, config: Con
         del f
     d = {k: np.concatenate([p_[k] for p_ in parts]) for k in ('x', 'y', 'mask', 'present', 'county', 'denominator', 'time')}
     d['keys'] = pl.concat([p_['keys'] for p_ in parts])
+    if recipe.get('sequence_order') == 'county':
+        # neural.pack sorted the concatenated years by (county, issue): every year of a county together. The sampler
+        # draws sequence indices, so the order decides which sequences form each batch.
+        order = d['keys'].with_row_index('i').sort('county', 'issue')['i'].to_numpy()
+        d = {k: v[order] if isinstance(v, np.ndarray) else v for k, v in d.items()}
+        d['keys'] = d['keys'][order]
     d['mean'], d['std'] = mean, std
     return d
 
@@ -650,6 +677,65 @@ def compare(member: str, tables_dir: Path, year: int, model: Path) -> dict:
     return result
 
 
+# ------------------------------------------------------------------------------------------------ export
+def export(models: Path, out_models: Path, out_config: Path) -> dict:
+    """A runtime configuration with the same members, weights and routes as configs/inference.json, pointing at the
+    re-fitted files (copied to `out_models`, inside the package) with their SHA-256 and the re-computed constants."""
+    import copy
+    import shutil
+
+    import torch
+
+    models, out_models = Path(models), Path(out_models)
+    base = json.loads((PACKAGE_ROOT / 'configs' / 'inference.json').read_text())
+    cfg = copy.deepcopy(base)
+    rel = lambda q: str(q.relative_to(PACKAGE_ROOT))  # noqa: E731
+
+    def place(src: Path, name: str) -> tuple[str, str]:
+        dst = out_models / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        return rel(dst), sha256(dst)
+
+    a, b = cfg['task_a'], cfg['task_b']
+    a['members']['joint_tree']['path'], a['members']['joint_tree']['sha256'] = place(models / 'task_a_joint_tree.ubj', 'task_a/joint_tree.ubj')
+    a['members']['q95']['path'], a['members']['q95']['sha256'] = place(models / 'task_a_q95.ubj', 'task_a/q95_tail.ubj')
+    mixture = json.loads((models / 'task_a_q95.json').read_text())['mixture']
+    a['members']['q95']['mu0'], a['members']['q95']['mu1'] = mixture['mu0'], mixture['mu1']
+    g = a['members']['gru']
+    g['weights'], g['weights_sha256'] = place(models / 'task_a_gru.pt', 'task_a/gru/weights.pt')
+    g['normalizer'], g['normalizer_sha256'] = place(models / 'task_a_gru.normalizer.npz', 'task_a/gru/normalizer.npz')
+    for route, member, name in (('radar_missing', 'task_a_event_tree', 'fallback_no_radar_event_tree'),
+                                ('weather_missing', 'task_a_no_weather', 'fallback_no_weather'),
+                                ('history_missing', 'task_a_no_history', 'fallback_no_history')):
+        a[route]['path'], a[route]['sha256'] = place(models / f'{member}.ubj', f'task_a/{name}.ubj')
+    b['members']['joint_tree']['path'], b['members']['joint_tree']['sha256'] = place(models / 'task_b_joint_tree.ubj', 'task_b/joint_tree_tweedie.ubj')
+    # Task B network: the checkpoint layout of the frozen file (state dict, schema and normalisers in one file)
+    nz = np.load(models / 'task_b_gru.normalizer.npz')
+    ck = {'state_dict': torch.load(models / 'task_b_gru.pt', map_location='cpu', weights_only=True), 'spec': {},
+          'features': Config(base).features('task_b_base'), 'epoch': profile()['members']['task_b_gru']['epochs'],
+          'seed': profile()['params']['seed'], 'fit_years': [2022, 2023, 2024],
+          **{k: torch.as_tensor(nz[k]) for k in ('feature_mean', 'feature_std', 'state_mean', 'state_std')}}
+    staged = models / 'task_b_gru.checkpoint.pt'
+    torch.save(ck, staged)
+    b['members']['gru']['checkpoint'], b['members']['gru']['checkpoint_sha256'] = place(staged, 'task_b/gru.pt')
+    for family, spec in b['radar_missing']['families'].items():
+        fitted = json.loads((models / f'task_b_{family}.json').read_text())
+        for region, heads in spec['regions'].items():
+            for head, h in heads.items():
+                h['path'], h['sha256'] = place(models / 'fallback_no_radar' / family / region / f'{head}.ubj',
+                                               f'task_b/fallback_no_radar/{family}/{region}/{head}.ubj')
+            if region in spec.get('constants', {}):
+                spec['constants'][region] = fitted['regions'][region]['constants']
+    h = b['history_missing']
+    h['path'], h['sha256'] = place(models / 'fallback_no_history_climatology.json', 'task_b/fallback_no_history_climatology.json')
+    cfg['description'] = ('Runtime configuration of the v1 ensemble re-fitted from public data by outage_forecast.reproduce '
+                          '(configs/reproduction.json); members, weights, routes and fixed constants as in configs/inference.json.')
+    out_config.write_text(json.dumps(cfg, indent=1) + '\n')
+    Config.load(out_config, verify_models=True)          # every file present with its SHA-256
+    return {'config': rel(out_config), 'files': len(list(Config(cfg).artifacts()))}
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='command', required=True)
@@ -669,7 +755,14 @@ def main(argv=None) -> int:
     c.add_argument('--year', type=int, required=True)
     c.add_argument('--model', type=Path, required=True)
     c.add_argument('--out', type=Path, required=True)
+    e = sub.add_parser('export')
+    e.add_argument('--models', type=Path, required=True)
+    e.add_argument('--out-models', type=Path, default=PACKAGE_ROOT / 'models' / 'refit-v1')
+    e.add_argument('--config', type=Path, default=PACKAGE_ROOT / 'configs' / 'inference_refit_v1.json')
     a = p.parse_args(argv)
+    if a.command == 'export':
+        print(json.dumps(export(a.models, a.out_models, a.config), indent=2))
+        return 0
     if a.command == 'table':
         result = write_table(a.table, a.year, a.inputs, a.training, a.out)
     elif a.command == 'fit':
