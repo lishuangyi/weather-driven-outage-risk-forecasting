@@ -1,10 +1,32 @@
 {
   "description": "Locked validation protocol for every new experiment of this round (fixed 2026-12-01, before any experiment was run). All times UTC; windows are half-open [start, end) on issue_time.",
   "development_folds": [
-    {"fold": 1, "fit": ["2022-01-01", "2023-01-01"], "validate": ["2023-01-01", "2024-01-01"],
-     "train_label_cutoff": "2023-01-01", "validate_label_cutoff": "2024-01-01"},
-    {"fold": 2, "fit": ["2022-01-01", "2024-01-01"], "validate": ["2024-01-01", "2025-01-01"],
-     "train_label_cutoff": "2024-01-01", "validate_label_cutoff": "2025-01-01"}
+    {
+      "fold": 1,
+      "fit": [
+        "2022-01-01",
+        "2023-01-01"
+      ],
+      "validate": [
+        "2023-01-01",
+        "2024-01-01"
+      ],
+      "train_label_cutoff": "2023-01-01",
+      "validate_label_cutoff": "2024-01-01"
+    },
+    {
+      "fold": 2,
+      "fit": [
+        "2022-01-01",
+        "2024-01-01"
+      ],
+      "validate": [
+        "2024-01-01",
+        "2025-01-01"
+      ],
+      "train_label_cutoff": "2024-01-01",
+      "validate_label_cutoff": "2025-01-01"
+    }
   ],
   "features": "only records visible at the issue time T; history from earlier years may be read as warm-up",
   "labels": {
@@ -18,23 +40,45 @@
     "outer 2023 and 2024": "compare candidates only by the rule committed with each experiment; both folds reported separately; development evidence only"
   },
   "final_recipe": {
-    "fit": ["2022-01-01", "2025-01-01"],
+    "fit": [
+      "2022-01-01",
+      "2025-01-01"
+    ],
     "label_cutoff": "2025-01-01",
     "fitted_parameters": "blend and calibration parameters from out-of-fold predictions within 2022-2024 only"
   },
   "sealed": {
-    "window": ["2025-01-01", "2026-01-01"],
+    "window": [
+      "2025-01-01",
+      "2026-01-01"
+    ],
     "use": "one retrospective replay, after every new member, feature, hyper-parameter, weight, threshold and decision of this round is locked; the old version's published settings may be read",
     "batch": "new candidates, the frozen v1.0.0 control and the full regression after the scoring fixes in one locked batch, with a fixed input snapshot and request set",
     "independent_test": "a future window named in advance, with truth available and not used in development"
   },
   "reporting": {
     "same_keys": "every candidate, the direct control and persistence on the same request keys and the same truth snapshot",
-    "per": ["task", "fold", "county"],
-    "counts": ["requests", "scorable", "coverage"],
-    "metrics": ["pooled AP", "normalised AUPRC", "risk MAE", "challenge score"],
+    "per": [
+      "task",
+      "fold",
+      "county"
+    ],
+    "counts": [
+      "requests",
+      "scorable",
+      "coverage"
+    ],
+    "metrics": [
+      "pooled AP",
+      "normalised AUPRC",
+      "risk MAE",
+      "challenge score"
+    ],
     "paired_intervals": {
-      "against": ["persistence", "direct control"],
+      "against": [
+        "persistence",
+        "direct control"
+      ],
       "method": "block bootstrap over consecutive 7-day blocks of UTC issue days (calendar days, empty days kept); all counties, architectures and leads of a day resampled together; the challenge score recomputed on every resample",
       "reps": 2000,
       "seed": 0
@@ -45,5 +89,69 @@
       "Task B +5 and +10 minutes, and the native 15, 30, ..., 360 minute leads, each with sample size and score"
     ]
   },
-  "per_experiment": "before running, commit its configuration, control groups and decision rule under configs/experiments/; keep every result, good or bad"
+  "per_experiment": "before running, commit its configuration, control groups and decision rule under configs/experiments/; keep every result, good or bad",
+  "inner_windows": {
+    "description": "Fit decisions (number of rounds, early stopping) use the last quarter of the training segment, with its own label snapshot; then the statistics are recomputed and the model is refitted on the whole segment. Labels of the outer window are used only for evaluation.",
+    "schedule": [
+      {
+        "for": "fold 1",
+        "inner_fit": [
+          "2022-01-01",
+          "2022-10-01"
+        ],
+        "inner_fit_label_cutoff": "2022-10-01",
+        "inner_validate": [
+          "2022-10-01",
+          "2023-01-01"
+        ],
+        "inner_validate_label_cutoff": "2023-01-01",
+        "refit": [
+          "2022-01-01",
+          "2023-01-01"
+        ],
+        "refit_label_cutoff": "2023-01-01"
+      },
+      {
+        "for": "fold 2",
+        "inner_fit": [
+          "2022-01-01",
+          "2023-10-01"
+        ],
+        "inner_fit_label_cutoff": "2023-10-01",
+        "inner_validate": [
+          "2023-10-01",
+          "2024-01-01"
+        ],
+        "inner_validate_label_cutoff": "2024-01-01",
+        "refit": [
+          "2022-01-01",
+          "2024-01-01"
+        ],
+        "refit_label_cutoff": "2024-01-01"
+      },
+      {
+        "for": "final recipe",
+        "inner_fit": [
+          "2022-01-01",
+          "2024-10-01"
+        ],
+        "inner_fit_label_cutoff": "2024-10-01",
+        "inner_validate": [
+          "2024-10-01",
+          "2025-01-01"
+        ],
+        "inner_validate_label_cutoff": "2025-01-01",
+        "refit": [
+          "2022-01-01",
+          "2025-01-01"
+        ],
+        "refit_label_cutoff": "2025-01-01"
+      }
+    ],
+    "rule": "targets crossing a cut-off are purged per target; the inner fit uses its own (earlier) label snapshot, not the outer labels split afterwards; fitted statistics that features depend on (e.g. Q95) are part of the cache key"
+  },
+  "training_context": {
+    "weather_neighbour_counties": "always the 40 configured counties, also when training on 5 counties",
+    "warm_up": "outage history from 2021 where available; December weather and radar coverage checked separately"
+  }
 }
