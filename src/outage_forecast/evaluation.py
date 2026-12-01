@@ -72,7 +72,7 @@ def load_cohort(input_dir: Path, predictions: Path, task: str, scope: tuple[str,
     """Paired cases of one task, sorted by issue time: true risk and both predicted risks, grouped by issue day."""
     con = build(input_dir, predictions=predictions, scope=scope)
     rows = con.execute(f"""
-        SELECT m.issue_s, m.true_risk, m.predicted_risk AS model, p.predicted_risk AS base
+        SELECT m.issue_s, m.county, m.arch, m.target_s, m.true_risk, m.predicted_risk AS model, p.predicted_risk AS base
         FROM gold.scored_cases m
         JOIN gold.scored_cases p USING (task, arch, county, issue_s, target_s)
         WHERE m.model = 'model' AND p.model = 'persistence' AND m.task = '{task}'
@@ -82,7 +82,8 @@ def load_cohort(input_dir: Path, predictions: Path, task: str, scope: tuple[str,
     days, start = np.unique(day, return_index=True)
     bounds = np.r_[start, len(day)]
     return {'true': np.asarray(rows['true_risk']), 'model': np.asarray(rows['model']), 'base': np.asarray(rows['base']),
-            'day_cases': [np.arange(bounds[i], bounds[i + 1]) for i in range(len(days))], 'n_days': len(days)}
+            'day_cases': [np.arange(bounds[i], bounds[i + 1]) for i in range(len(days))], 'n_days': len(days),
+            'days': days, 'keys': np.rec.fromarrays([np.asarray(rows[k]) for k in ('issue_s', 'county', 'arch', 'target_s')])}
 
 
 def analyse(input_dir: Path, predictions: Path, name: str, scope: tuple[str, str] | None = None,

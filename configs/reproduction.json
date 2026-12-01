@@ -69,20 +69,25 @@
         "objective": "reg:tweedie",
         "tweedie_variance_power": 1.35
       },
-      "features_note": "configs/inference.json features.task_a_joint_tree (226 = 185 combined + 12 lagavg + 9 event + 20 radar exposure)"
+      "features_note": "configs/inference.json features.task_a_joint_tree (226 = 185 combined + 12 lagavg + 9 event + 20 radar exposure)",
+      "matrix": "year_chunks",
+      "matrix_note": "a_heads.prepare chunks through a DataIter: one GPU chunk per fit year, unit weights"
     },
     "task_a_event_tree": {
       "frozen": "models/task_a/fallback_no_radar_event_tree.ubj",
       "route": "Task A joint tree when the county has no usable radar frame",
-      "script": "a_multiwindow_20261014/mw.py variant ev_all (W2025, seed 42), via a_heads.prepare and run_decay.Feed",
-      "table": "task_a_main",
+      "script": "a_rejudge_20261017/cap030_ev.py (variant ev) via official_window_optimization_20261006/experiment.py fit_candidate; the frozen SHA-256 matches the archived cap030_ev receipt (review by Codex)",
+      "table": "task_a_fullpath",
       "features": "task_a_event_tree",
       "label": "winsor_03",
       "objective": {
         "objective": "reg:tweedie",
         "tweedie_variance_power": 1.35
       },
-      "rounds": 600
+      "rounds": 600,
+      "matrix": "single",
+      "row_order": "year",
+      "order_of_operations": "path features on complete paths, then the training filter (fit_candidate); not the a_heads chunk order of the joint tree"
     },
     "task_a_q95": {
       "frozen": "models/task_a/q95_tail.ubj",
@@ -95,7 +100,9 @@
         "objective": "binary:logistic"
       },
       "rounds": 600,
-      "mixture": "mu0 / mu1 = mean of min(truth, 0.03) below / at or above Q95 over the training rows; recomputed and compared with configs/inference.json"
+      "mixture": "mu0 / mu1 = mean of min(truth, 0.03) below / at or above Q95 over the training rows; recomputed and compared with configs/inference.json",
+      "matrix": "year_chunks",
+      "matrix_note": "a_heads.prepare chunks through a DataIter: one GPU chunk per fit year, unit weights"
     },
     "task_a_no_weather": {
       "frozen": "models/task_a/fallback_no_weather.ubj",
@@ -109,7 +116,9 @@
         "huber_slope": 1.0
       },
       "rounds": 325,
-      "note": "archived fit used one matrix in builder row order (counties in list order); here the year chunks of the main table"
+      "matrix": "single",
+      "row_order": "year",
+      "matrix_note": "fit_candidate: the three fit years concatenated in one GPU array (QuantileDMatrix of a cupy array), no weights"
     },
     "task_a_no_history": {
       "frozen": "models/task_a/fallback_no_history.ubj",
@@ -124,7 +133,10 @@
       },
       "rounds": 325,
       "input_dropout": 0.25,
-      "dropout": "per (county, issue): weather columns (56 fields, 14 neighbour means, availability, run age) and history columns (hist_*, roll_*, slope_*) set missing with probability 0.25 each, availability flags set to 0; numpy default_rng(20261006 + year) over the sorted keys; before the path features and before the training filter"
+      "dropout": "per (county, issue): weather columns (56 fields, 14 neighbour means, availability, run age) and history columns (hist_*, roll_*, slope_*) set missing with probability 0.25 each, availability flags set to 0; numpy default_rng(20261006 + year) over the sorted keys; before the path features and before the training filter",
+      "matrix": "single",
+      "row_order": "year",
+      "matrix_note": "fit_candidate: the three fit years concatenated in one GPU array (QuantileDMatrix of a cupy array), no weights"
     },
     "task_b_joint_tree": {
       "frozen": "models/task_b/joint_tree_tweedie.ubj",
@@ -142,7 +154,9 @@
         "tweedie_variance_power": 1.35
       },
       "rounds": 600,
-      "note": "archived fit put the three years in one GPU matrix (QuantileDMatrix of a cupy array); here one chunk per year through a DataIter to fit in 6 GB"
+      "note": "b_heads.booster: one GPU array; the archived process features sort the concatenated years by (county, issue, lead)",
+      "matrix": "single",
+      "row_order": "county"
     },
     "task_a_gru": {
       "kind": "gru",
@@ -205,7 +219,9 @@
       "radar": "summer",
       "features": "task_b_shared_ladder",
       "frozen": "models/task_b/fallback_no_radar/shared_ladder/",
-      "route": "Task B tree side when the county has no usable radar frame"
+      "route": "Task B tree side when the county has no usable radar frame",
+      "row_order": "year",
+      "matrix": "single"
     },
     "task_b_regional_ladder": {
       "kind": "family",
@@ -222,7 +238,9 @@
       "radar": "summer",
       "features": "task_b_regional_ladder",
       "frozen": "models/task_b/fallback_no_radar/regional_ladder/",
-      "route": "Task B tree side when the county has no usable radar frame"
+      "route": "Task B tree side when the county has no usable radar frame",
+      "row_order": "year",
+      "matrix": "single"
     },
     "task_b_long_ladder": {
       "kind": "family",
@@ -243,7 +261,9 @@
       "features": "task_b_long_ladder",
       "frozen": "models/task_b/fallback_no_radar/long_ladder/",
       "route": "Task B tree side when the county has no usable radar frame",
-      "order_of_operations": "lead filter (180, 360], then the process features on the kept rows"
+      "order_of_operations": "lead filter (180, 360], then the process features on the kept rows",
+      "row_order": "county",
+      "matrix": "single"
     },
     "task_b_shared_level": {
       "kind": "family",
@@ -260,7 +280,9 @@
       "radar": "none",
       "features": "task_b_shared_level",
       "frozen": "models/task_b/fallback_no_radar/shared_level/",
-      "route": "Task B tree side when the county has no usable radar frame"
+      "route": "Task B tree side when the county has no usable radar frame",
+      "row_order": "year",
+      "matrix": "single"
     },
     "task_b_regional_level": {
       "kind": "family",
@@ -277,7 +299,9 @@
       "radar": "none",
       "features": "task_b_regional_level",
       "frozen": "models/task_b/fallback_no_radar/regional_level/",
-      "route": "Task B tree side when the county has no usable radar frame"
+      "route": "Task B tree side when the county has no usable radar frame",
+      "row_order": "year",
+      "matrix": "single"
     },
     "task_b_climatology": {
       "kind": "climatology",
@@ -285,7 +309,8 @@
       "route": "Task B when the outage history is missing",
       "table": "task_b_main",
       "recipe": "mean and median of the training truth (Task B training rows) per official county and UTC month of the target; the median is used",
-      "evidence": "the frozen file records unique_training_targets = 3,171,148, the number of rebuilt Task B training rows"
+      "evidence": "the frozen file records unique_training_targets = 3,171,148, the number of rebuilt Task B training rows",
+      "equivalence": "the archived builder took the distinct targets with a finite truth and filled months without data with county-wide statistics; on the pinned inputs this gives the same 3,171,148 targets as the training filter used here, and every county has every month"
     }
   },
   "assumptions": [
@@ -305,9 +330,9 @@
       "detail": "training software versions were not archived; the repository's pinned versions are used (xgboost 3.4.1, torch 2.11)"
     },
     {
-      "id": "A4",
-      "member": "task_a_no_weather",
-      "detail": "row order of the single archived training matrix (counties in builder list order) replaced by the sorted year chunks"
+      "id": "A5",
+      "member": "all",
+      "detail": "the published 2022-2024 weather snapshot (assembled 2026-11-10) is used; it differs from the training-time weather on a subset of rows (diagnosed from the frozen split thresholds and the Task A GRU normaliser), so trees are not numerically reproduced"
     }
   ],
   "goal": {
@@ -332,5 +357,61 @@
     "subsample": 0.9,
     "colsample_bytree": 0.9,
     "max_bin": 64
+  },
+  "constants": {
+    "fixed_from_the_frozen_configuration": [
+      "member weights and routes",
+      "Q95 / Q99 / Q995 cuts and the level ladder",
+      "risk mapping x0 and k",
+      "the 40 denominators (MCC)",
+      "Task B fallback route weights",
+      "feature schemas and the rounds / epochs of every recipe"
+    ],
+    "recomputed_by_the_refit": [
+      "Q95 mixture levels mu0 / mu1",
+      "tail_mean of every ladder family and region",
+      "Task B climatology",
+      "GRU feature and state normalisers",
+      "every booster and network weight"
+    ]
+  },
+  "replay_2025": {
+    "registered": "before the run, with the commit that locks every recipe, table, model and configuration",
+    "input": "data/inputs/input_2025_full (published v1.0.0 asset full-2025), one request set and one truth snapshot for both ensembles",
+    "predictions": "infer.py on that input, device cuda, once with configs/inference.json (frozen v1.0.0) and once with configs/inference_refit_v1.json",
+    "windows_utc_issue_time": {
+      "2025 full year": [
+        [
+          "2025-01-01",
+          "2026-01-01"
+        ]
+      ],
+      "June-August 2025 (selection window of v1.0.0)": [
+        [
+          "2025-06-01",
+          "2025-09-01"
+        ]
+      ],
+      "other 9 months of 2025": [
+        [
+          "2025-01-01",
+          "2025-06-01"
+        ],
+        [
+          "2025-09-01",
+          "2026-01-01"
+        ]
+      ]
+    },
+    "statistics": "challenge score per task; paired differences re-fit - frozen, re-fit - persistence, frozen - persistence",
+    "intervals": "moving blocks of 7 consecutive issue days drawn inside each window segment, 2,000 resamples, seed 0, percentile 95 % interval, score recomputed on every resample",
+    "role": "retrospective reproduction audit: 2025 June-August selected v1, January-May informed one fallback decision; nothing is selected or changed from this run",
+    "diagnostic_tolerance": "|score difference| <= 0.05 per task (gates.ensemble), reported, not an acceptance criterion"
+  },
+  "environment": {
+    "python": "3.12",
+    "gpu": "CUDA GPU with about 6 GB (NVIDIA GeForce RTX 2060 used); the archived recipes fit on the GPU",
+    "packages": "requirements/cuda.txt (xgboost 3.4.1, torch 2.11.0+cu128, cupy-cuda12x 14.2.0)",
+    "determinism": "byte-identical artifacts were checked on this machine and stack only"
   }
 }

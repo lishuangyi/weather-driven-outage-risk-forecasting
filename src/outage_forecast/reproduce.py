@@ -14,6 +14,7 @@ filter and the path features. `fit` reads only the tables; it never opens an inp
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import resource
 import sys
@@ -161,6 +162,9 @@ TABLES = {
     # the archived GRU input (neural.pack over the whole matrix): every row, paths on complete paths, no filter; the
     # training mask (truth and persistence finite) is applied inside the sequences
     'task_a_sequence': {'features': 'task_a_combined', 'order': 'paths on complete paths, no filter'},
+    # the archived fit_candidate (official_window_optimization_20261006/experiment.py) with feature_group 'combined':
+    # paths on complete paths, then the training filter (the delivered no-radar event tree, a_rejudge_20261017/cap030_ev)
+    'task_a_fullpath': {'features': 'task_a_event_tree', 'order': 'paths on complete paths, then filter'},
     # the archived B matrices (b_heads.load): training filter first, then the process features
     'task_b_main': {'features': 'task_b_joint_tree', 'order': 'filter, then process features'},
     # the archived B GRU input (bnn.read: the whole B matrix, base columns only), mask applied inside the sequences
@@ -180,6 +184,8 @@ def build_table(name: str, tables: TrainingTables, year: int, config: Config, mo
             pass
         elif name == 'task_a_sequence':
             f = add_path_features(f)
+        elif name == 'task_a_fullpath':
+            f = add_path_features(f).filter(_finite_rows())
         elif name == 'task_a_main':
             f = add_path_features(f.filter(_finite_rows()))
         else:
@@ -269,6 +275,17 @@ def _iterator(paths: list[Path], features: list[str], kind: str, config: Config)
     return Chunks()
 
 
+def training_rows(paths: list[Path], columns: list[str], row_order: str) -> pl.DataFrame:
+    """The fit years concatenated in the archived row order: 'year' = year by year, each sorted by (county, issue,
+    lead); 'county' = all years sorted together by (county, issue, lead), as after the archived B process features."""
+    f = pl.concat([pl.read_parquet(q, columns=[*KEY, 'truth', 'persistence', *[c for c in columns if c not in KEY]]) for q in paths])
+    if row_order == 'county':
+        f = f.sort(KEY, maintain_order=True)
+    elif row_order != 'year':
+        raise ValueError(row_order)
+    return f
+
+
 def fit(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) -> dict:
     import xgboost as xgb
 
@@ -278,7 +295,18 @@ def fit(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) -> d
     config = Config.load(verify_models=False)
     features = config.features(recipe['features'])
     paths = [Path(tables_dir) / f"{recipe['table']}_{y}.parquet" for y in years]
-    data = xgb.QuantileDMatrix(_iterator(paths, features, recipe['label'], config), max_bin=p['params']['max_bin'])
+    if recipe['matrix'] == 'year_chunks':       # a_heads.prepare / run_decay.Feed: one chunk per year, unit weights
+        data = xgb.QuantileDMatrix(_iterator(paths, features, recipe['label'], config), max_bin=p['params']['max_bin'])
+    else:                                       # fit_candidate / b_heads.booster: one GPU array, no weights
+        import cupy as cp
+
+        f = training_rows(paths, features, recipe['row_order'])
+        x = f.select(features).to_numpy().astype(np.float32)
+        x[~np.isfinite(x)] = np.nan
+        y = label(recipe['label'], f['truth'].to_numpy(), f['persistence'].to_numpy(), config)
+        del f
+        data = xgb.QuantileDMatrix(cp.asarray(x), label=cp.asarray(y), max_bin=p['params']['max_bin'])
+        del x, y
     data.feature_names = features
     params = p['params'] | recipe['objective']
     booster = xgb.train(params, data, num_boost_round=recipe['rounds'])
@@ -287,7 +315,7 @@ def fit(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) -> d
     path = out / f'{member}.ubj'
     booster.save_model(path)
     info = {'member': member, 'years': list(years), 'rows': data.num_row(), 'params': params, 'rounds': recipe['rounds'],
-            'label': recipe['label'], 'tables_sha256': {q.name: sha256(q) for q in paths}, 'model_sha256': sha256(path),
+            'label': recipe['label'], 'matrix': recipe['matrix'], 'row_order': recipe.get('row_order'), 'tables_sha256': {q.name: sha256(q) for q in paths}, 'model_sha256': sha256(path),
             'xgboost': xgb.__version__, 'seconds': round(time.time() - t0),
             'peak_rss_gb': round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2, 2)}
     if recipe['label'] == 'binary_q95':                  # the mixture levels of the member, from the same rows
@@ -358,27 +386,33 @@ def normaliser_nanmean(paths: list[Path], features: list[str]) -> tuple[np.ndarr
     """The archived neural.pack normaliser: numpy nanmean / nanstd of the float32 feature rows with a training label,
     over all fit years at once (only those rows are held). The GRU fit is sensitive to the last bits of these values:
     the per-year float64 sums of `normaliser` give a visibly different Task A network."""
-    raws = []
+    raws, keys = [], []
     for q in paths:
-        f = pl.read_parquet(q, columns=['truth', 'persistence', *features])
+        f = pl.read_parquet(q, columns=[*KEY, 'truth', 'persistence', *features])
         ok = np.isfinite(f['truth'].to_numpy()) & np.isfinite(f['persistence'].to_numpy())
         raw = f.select(features).to_numpy().astype(np.float32)[ok]
         raw[~np.isfinite(raw)] = np.nan
         raws.append(raw)
+        keys.append(f.filter(pl.Series(ok)).select(KEY))
         del f
-    raw = np.concatenate(raws)
-    del raws
+    # neural.pack reduces over the frame sorted by (county, issue, lead) across the concatenated years; float32
+    # reductions depend on the order (sorting moves the log_mcc mean onto the frozen value)
+    order = pl.concat(keys).with_row_index('i').sort(KEY, maintain_order=True)['i'].to_numpy()
+    raw = np.concatenate(raws)[order]
+    del raws, keys
     mean = np.nan_to_num(np.nanmean(raw, axis=0), nan=0.)
     std = np.nanstd(raw, axis=0)
     return mean, np.where(np.isfinite(std) & (std > 1e-6), std, 1.)
 
 
-def pack_years(paths: list[Path], features: list[str], recipe: dict, config: Config, norm=None) -> dict:
-    """pack() per fit year with one normaliser, concatenated (bounded memory)."""
+def pack_years(paths: list[Path], features: list[str], recipe: dict, config: Config, norm=None, dtype=None) -> dict:
+    """pack() per fit year with one normaliser, concatenated (bounded memory). dtype: of x (default: the recipe's
+    training dtype; evaluation uses float32, as inference does)."""
     if norm is None:
         norm = normaliser_nanmean(paths, features) if recipe['normaliser_method'] == 'nanmean' else normaliser(paths, features)
     mean, std = norm
-    dtype = np.float16 if recipe.get('x_dtype') == 'float16' else np.float32
+    if dtype is None:
+        dtype = np.float16 if recipe.get('x_dtype') == 'float16' else np.float32
     parts = []
     for q in paths:
         f = pl.read_parquet(q, columns=[*KEY, 'truth', 'persistence', *features])
@@ -460,7 +494,8 @@ def fit_gru(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) 
     out.mkdir(parents=True, exist_ok=True)
     weights_path, norm_path = out / f'{member}.pt', out / f'{member}.normalizer.npz'
     torch.save(model.state_dict(), weights_path)
-    np.savez(norm_path, feature_mean=d['mean'].astype(np.float32), feature_std=d['std'].astype(np.float32),
+    # feature normaliser in its computed precision (Task A float32 nanmean, Task B float64 sums, as in the frozen files)
+    np.savez(norm_path, feature_mean=d['mean'], feature_std=d['std'],
              state_mean=s_mean.astype(np.float32), state_std=s_std.astype(np.float32))
     info = {'member': member, 'years': list(years), 'sequences': int(n), 'labelled_steps': int(d['mask'].sum()),
             'recipe': {k: v for k, v in recipe.items() if k not in ('frozen', 'script')},
@@ -501,34 +536,13 @@ def family_frames(recipe: dict, region_counties, tables_dir: Path, config: Confi
     return out
 
 
-def _YearChunks(xs, labels, rows=None):
-    """xgboost DataIter over one array per fit year, on the GPU, optionally restricted to a row mask per year."""
-    import cupy as cp
-    import xgboost as xgb
-
-    class Chunks(xgb.DataIter):
-        def __init__(self):
-            self.i = 0
-            super().__init__()
-
-        def next(self, input_data):
-            if self.i == len(xs):
-                return False
-            x, y = xs[self.i], labels[self.i]
-            if rows is not None:
-                x, y = x[rows[self.i]], y[rows[self.i]]
-            input_data(data=cp.asarray(x), label=cp.asarray(y))
-            self.i += 1
-            return True
-
-        def reset(self):
-            self.i = 0
-    return Chunks()
-
-
 def fit_family(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) -> dict:
     """One Task B no-radar family (archived b_heads.fit_family): ladder = 6 rise exceedance heads, a fall gate and a
-    fall severity head and the tail constant; level = 10 level exceedance heads. Per region for regional families."""
+    fall severity head and the tail constant; level = 10 level exceedance heads. Per region for regional families.
+    As in b_heads, the region's rows are one GPU array (years concatenated; sorted together by (county, issue, lead)
+    when the family has process features, whose archived computation sorts the whole frame), reused by every head;
+    the fall severity head is fitted on the falling rows only."""
+    import cupy as cp
     import xgboost as xgb
 
     t0 = time.time()
@@ -538,38 +552,45 @@ def fit_family(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024
     features = config.features(recipe['features'])
     regions = {'shared40': None} if recipe['scope'] == 'shared40' else {r: config['regions'][r] for r in sorted(config['regions'])}
     family = recipe['family']
-    info = {'member': member, 'regions': {}, 'params': p['params'], 'rounds': recipe['rounds']}
+    info = {'member': member, 'regions': {}, 'params': p['params'], 'rounds': recipe['rounds'], 'row_order': recipe['row_order']}
     for region, counties in regions.items():
-        frames = family_frames(recipe, counties, tables_dir, config, years)
-        xs = [f.select(features).to_numpy().astype(np.float32) for f in frames]
-        truth = [f['truth'].to_numpy() for f in frames]
-        delta = [t - f['persistence'].to_numpy() for t, f in zip(truth, frames)]
+        f = pl.concat(family_frames(recipe, counties, tables_dir, config, years))
+        if recipe['row_order'] == 'county':
+            f = f.sort(KEY, maintain_order=True)
+        x = f.select(features).to_numpy().astype(np.float32)
+        x[~np.isfinite(x)] = np.nan
+        truth = f['truth'].to_numpy()
+        delta = truth - f['persistence'].to_numpy()
+        rows = len(truth)
+        del f
+        gx = cp.asarray(x)
+        del x
         heads = {}
         if recipe['design'] == 'ladder':
-            heads['down_gate'] = ('binary:logistic', [d_ < 0 for d_ in delta], [(-d_ > 0).astype(np.float32) for d_ in delta], None)
-            heads['down_severity'] = ('reg:squarederror', [-d_ > 0 for d_ in delta],
-                                      [np.log1p(np.maximum(-d_, 0) * 1000).astype(np.float32) for d_ in delta], 'subset')
+            falling = -delta > 0
+            heads['down_gate'] = ('binary:logistic', falling.astype(np.float32), None)
+            heads['down_severity'] = ('reg:squarederror', np.log1p(-delta[falling] * 1000).astype(np.float32), falling)
             for k, m in enumerate(UP_LADDER):
-                heads[f'up_{k}'] = ('binary:logistic', None, [(d_ > m).astype(np.float32) for d_ in delta], None)
-            top = np.concatenate(delta)
-            constants = {'tail_mean': float((top[top > UP_LADDER[-1]] - UP_LADDER[-1]).mean())}
+                heads[f'up_{k}'] = ('binary:logistic', (delta > m).astype(np.float32), None)
+            constants = {'tail_mean': float((delta[delta > UP_LADDER[-1]] - UP_LADDER[-1]).mean())}
         else:
             constants = {}
             for k, c in enumerate(level_ladder(config)):
-                heads[f'level_{k}'] = ('binary:logistic', None, [(t >= c).astype(np.float32) for t in truth], None)
+                heads[f'level_{k}'] = ('binary:logistic', (truth >= c).astype(np.float32), None)
         directory = out / 'fallback_no_radar' / family / region
         directory.mkdir(parents=True, exist_ok=True)
-        for head, (objective, rows, labels, subset) in heads.items():
-            use_rows = rows if subset else None
-
-            data = xgb.QuantileDMatrix(_YearChunks(xs, labels, use_rows), max_bin=p['params']['max_bin'])
+        for head, (objective, y, subset) in heads.items():
+            data = xgb.QuantileDMatrix(gx if subset is None else gx[cp.asarray(subset)], label=cp.asarray(y),
+                                       max_bin=p['params']['max_bin'])
             booster = xgb.train(p['params'] | {'objective': objective}, data, num_boost_round=recipe['rounds'])
             booster.save_model(directory / f'{head}.ubj')
             del data
-        info['regions'][region] = {'rows': int(sum(len(x) for x in xs)), 'heads': len(heads), 'constants': constants,
+        del gx
+        cp.get_default_memory_pool().free_all_blocks()
+        info['regions'][region] = {'rows': rows, 'heads': len(heads), 'constants': constants,
                                    'frozen_constants': recipe_constants(config, family, region)}
-        del xs, frames
     info['seconds'] = round(time.time() - t0)
+    info['peak_rss_gb'] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2, 2)
     out.joinpath(f'{member}.json').write_text(json.dumps(info, indent=2) + '\n')
     return info
 
@@ -591,10 +612,13 @@ def fit_climatology(member: str, tables_dir: Path, out: Path, years=(2022, 2023,
     path.write_text(json.dumps({'fit_years': list(years), 'max_training_target': int(f['target'].max()), 'public_truth_in_fit': False,
                                 'training_tables_sha256': [sha256(q) for q in paths], 'unique_training_targets': f.height,
                                 'values': values}, indent=1) + '\n')
-    frozen = json.loads((PACKAGE_ROOT / profile()['members'][member]['frozen']).read_text())
-    diff = max(abs(values[c][m][k] - frozen['values'][c][m][k]) for c in frozen['values'] for m in frozen['values'][c] for k in ('mean', 'median'))
-    info = {'member': member, 'rows': f.height, 'frozen_rows': frozen['unique_training_targets'], 'max_abs_difference_to_frozen': diff,
-            'sha256': sha256(path), 'seconds': round(time.time() - t0)}
+    info = {'member': member, 'rows': f.height, 'sha256': sha256(path), 'seconds': round(time.time() - t0)}
+    frozen_path = PACKAGE_ROOT / profile()['members'][member]['frozen']
+    if frozen_path.is_file():     # diagnostic only; the fit does not need the frozen models
+        frozen = json.loads(frozen_path.read_text())
+        info['frozen_rows'] = frozen['unique_training_targets']
+        info['max_abs_difference_to_frozen'] = max(abs(values[c][m][k] - frozen['values'][c][m][k])
+                                                    for c in frozen['values'] for m in frozen['values'][c] for k in ('mean', 'median'))
     out.joinpath(f'{member}.json').write_text(json.dumps(info, indent=2) + '\n')
     return info
 
@@ -624,7 +648,7 @@ def compare_gru(member: str, tables_dir: Path, year: int, weights: Path, normali
     refit = ({k: rz[k] for k in rz.files}, torch.load(weights, map_location='cuda', weights_only=True))
     preds = {}
     for name, (norm, state_dict) in (('refit', refit), ('frozen', frozen)):
-        d = pack_years([path], features, recipe, config, (norm['feature_mean'], norm['feature_std']))
+        d = pack_years([path], features, recipe, config, (norm['feature_mean'], norm['feature_std']), dtype=np.float32)
         order = d['keys'].join(pl.DataFrame({'county': st['county'], 'issue': st['issue']}).with_row_index('i'),
                                on=['county', 'issue'], how='left', maintain_order='left')['i'].to_numpy()
         state = ((st['state'][order] - norm['state_mean']) / norm['state_std']).astype(np.float32)
@@ -687,7 +711,10 @@ def export(models: Path, out_models: Path, out_config: Path) -> dict:
 
     import torch
 
-    models, out_models = Path(models), Path(out_models)
+    models, out_models, out_config = Path(models).resolve(), Path(out_models).resolve(), Path(out_config).resolve()
+    for q in (out_models, out_config):
+        if not q.is_relative_to(PACKAGE_ROOT):
+            raise ValueError(f'{q} must be inside the package (configuration paths are relative to it)')
     base = json.loads((PACKAGE_ROOT / 'configs' / 'inference.json').read_text())
     cfg = copy.deepcopy(base)
     rel = lambda q: str(q.relative_to(PACKAGE_ROOT))  # noqa: E731
@@ -743,11 +770,35 @@ REPLAY_WINDOWS = {'2025 full year': [('2025-01-01', '2026-01-01')],
                   'other 9 months of 2025': [('2025-01-01', '2025-06-01'), ('2025-09-01', '2026-01-01')]}
 
 
+def segmented_difference(cohort: dict, model_a: np.ndarray, model_b: np.ndarray, windows, block: int, reps: int,
+                         seed: int) -> dict:
+    """Paired bootstrap of score(a) - score(b) with moving blocks of `block` consecutive issue days drawn separately
+    inside each window segment (so no block joins May to September), each segment keeping its number of days; the
+    challenge score is recomputed on the pooled resample."""
+    from .evaluation import block_days, summarise
+    from .metrics import task_score
+
+    day = cohort['days']
+    segments = []
+    for start, end in windows:
+        lo, hi = (int(datetime.fromisoformat(t).replace(tzinfo=timezone.utc).timestamp()) // 86400 for t in (start, end))
+        segments.append(np.flatnonzero((day >= lo) & (day < hi)))
+    true = cohort['true']
+    point = task_score(true, model_a)['score'] - task_score(true, model_b)['score']
+    rng = np.random.default_rng(seed)
+    draws = np.empty(reps)
+    for r in range(reps):
+        picked = np.concatenate([seg[block_days(len(seg), block, rng)] for seg in segments if len(seg)])
+        idx = np.concatenate([cohort['day_cases'][d] for d in picked])
+        draws[r] = task_score(true[idx], model_a[idx])['score'] - task_score(true[idx], model_b[idx])['score']
+    return summarise(point, draws)
+
+
 def replay(input_dir: Path, refit: Path, frozen: Path, reps: int = 2000, seed: int = 0, block: int = 7) -> dict:
     """Locked comparison of the re-fitted and the frozen ensemble: same inputs, requests, truth and evaluator. Scores,
     and paired block-bootstrap intervals (blocks of `block` consecutive issue days, the challenge score recomputed on
     every resample) of re-fit - frozen, re-fit - persistence and frozen - persistence, per window."""
-    from .evaluation import load_cohort, score_difference
+    from .evaluation import load_cohort
     from .metrics import task_score
 
     out = {'input_manifest_sha256': manifest_sha256(input_manifest(input_dir)), 'refit': {'file': Path(refit).name, 'sha256': sha256(refit)},
@@ -758,13 +809,16 @@ def replay(input_dir: Path, refit: Path, frozen: Path, reps: int = 2000, seed: i
         for task in ('A', 'B'):
             r = load_cohort(input_dir, refit, task, windows)
             f = load_cohort(input_dir, frozen, task, windows)
-            assert np.array_equal(r['true'], f['true']) and np.array_equal(r['base'], f['base']), 'different cohorts'
-            entry[task] = {'cases': int(len(r['true'])), 'issue_days': r['n_days'],
+            # paired on the request keys, then on the truth and the persistence forecast of each key
+            assert np.array_equal(r['keys'], f['keys']), 'the two files are scored on different requests'
+            assert np.array_equal(r['true'], f['true']) and np.array_equal(r['base'], f['base']), 'different truth or persistence'
+            cohort = hashlib.sha256(r['keys'].tobytes() + r['true'].tobytes()).hexdigest()
+            entry[task] = {'cases': int(len(r['true'])), 'issue_days': r['n_days'], 'cohort_sha256': cohort,
                            'score': {'refit': task_score(r['true'], r['model'])['score'], 'frozen': task_score(f['true'], f['model'])['score'],
                                      'persistence': task_score(r['true'], r['base'])['score']},
-                           'refit - frozen': score_difference(r['day_cases'], r['true'], r['model'], f['model'], block, reps, seed),
-                           'refit - persistence': score_difference(r['day_cases'], r['true'], r['model'], r['base'], block, reps, seed),
-                           'frozen - persistence': score_difference(r['day_cases'], r['true'], f['model'], f['base'], block, reps, seed)}
+                           'refit - frozen': segmented_difference(r, r['model'], f['model'], windows, block, reps, seed),
+                           'refit - persistence': segmented_difference(r, r['model'], r['base'], windows, block, reps, seed),
+                           'frozen - persistence': segmented_difference(r, f['model'], f['base'], windows, block, reps, seed)}
         out['windows'][label] = entry
     return out
 
