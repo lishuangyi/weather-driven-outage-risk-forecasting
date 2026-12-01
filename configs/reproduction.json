@@ -37,27 +37,13 @@
     "task_a_joint_tree": {
       "frozen": "models/task_a/joint_tree.ubj",
       "script": "a_jointtree_20261029/jointtree.py (W2025, seed 42), via a_multiwindow_20261014/mw.py, a_decay_head_20261014/run_decay.py, score_push_20261012/a_heads.py, official_window_optimization_20261006/experiment.py, regional_shared_8county_20261002/run_experiment.py",
-      "features": "configs/inference.json features.task_a_joint_tree (226 = 185 combined + 12 lagavg + 9 event + 20 radar exposure)",
+      "features": "task_a_joint_tree",
       "rows": "00Z issues of each fit year x 48 hourly leads x 40 counties; rows whose target falls in the next year are not built; kept when truth and persistence are finite",
       "truth": "mean of the counts at T-45, T-30, T-15 and T min divided by the denominator, only when all four exist and are >= 0; a mean above 1 is missing (not the per-quarter [0, 1] rule of the scorer)",
       "weather": "current run = 00Z runs only, latest availability, 48 h (archived scheme current00_48h / W0_axis; a day without a usable 00Z run falls back to the previous 00Z run); lagavg = mean with the previous-day 18Z value where that run is 6 h old (archived W2 / previous18_42h). Inference instead takes the latest usable run, which differs only on days without a 00Z run. Revision 2026-12-01: first table build used the inference choice; the frozen thresholds showed the difference",
       "order_of_operations": "the training filter is applied BEFORE the 35 path features are computed (rolling and differencing along the remaining leads of each county and issue), as in the archived code; inference computes them on complete paths",
       "chunks": "one chunk per fit year, 2022, 2023, 2024 in that order, rows sorted by (county, issue, lead) within a chunk, fed to an xgboost.QuantileDMatrix through a DataIter, max_bin 64, unit weights",
-      "label": "1000 * min(truth, 0.03)",
-      "params": {
-        "tree_method": "hist",
-        "device": "cuda",
-        "nthread": 4,
-        "seed": 42,
-        "eta": 0.05,
-        "max_depth": 6,
-        "min_child_weight": 5,
-        "subsample": 0.9,
-        "colsample_bytree": 0.9,
-        "max_bin": 64,
-        "objective": "reg:tweedie",
-        "tweedie_variance_power": 1.35
-      },
+      "label": "winsor_03",
       "rounds": 600,
       "output": "booster / 1000, clipped to [0, 1] at inference",
       "result_2026_12_01": {
@@ -77,7 +63,86 @@
           "persistence": 49.751,
           "correlation": 0.996474
         }
-      }
+      },
+      "table": "task_a_main",
+      "objective": {
+        "objective": "reg:tweedie",
+        "tweedie_variance_power": 1.35
+      },
+      "features_note": "configs/inference.json features.task_a_joint_tree (226 = 185 combined + 12 lagavg + 9 event + 20 radar exposure)"
+    },
+    "task_a_event_tree": {
+      "frozen": "models/task_a/fallback_no_radar_event_tree.ubj",
+      "route": "Task A joint tree when the county has no usable radar frame",
+      "script": "a_multiwindow_20261014/mw.py variant ev_all (W2025, seed 42), via a_heads.prepare and run_decay.Feed",
+      "table": "task_a_main",
+      "features": "task_a_event_tree",
+      "label": "winsor_03",
+      "objective": {
+        "objective": "reg:tweedie",
+        "tweedie_variance_power": 1.35
+      },
+      "rounds": 600
+    },
+    "task_a_q95": {
+      "frozen": "models/task_a/q95_tail.ubj",
+      "route": "Task A member, weight 0.2: (1 - p95) mu0 + p95 mu1",
+      "script": "a_q95_20261023/q95.py via a_bottleneck_20261022/a0.py arm cls_Q95 (lag_avg inputs, W2025, seed 42)",
+      "table": "task_a_main",
+      "features": "task_a_q95",
+      "label": "binary_q95",
+      "objective": {
+        "objective": "binary:logistic"
+      },
+      "rounds": 600,
+      "mixture": "mu0 / mu1 = mean of min(truth, 0.03) below / at or above Q95 over the training rows; recomputed and compared with configs/inference.json"
+    },
+    "task_a_no_weather": {
+      "frozen": "models/task_a/fallback_no_weather.ubj",
+      "route": "Task A, per lead, when the weather is missing",
+      "script": "official_window_optimization_20261006/experiment.py fit_candidate; training fingerprint in models/<name>/model.json of the archive (loss_current00_48h_log_ratio)",
+      "table": "task_a_main",
+      "features": "base",
+      "label": "log_ratio",
+      "objective": {
+        "objective": "reg:pseudohubererror",
+        "huber_slope": 1.0
+      },
+      "rounds": 325,
+      "note": "archived fit used one matrix in builder row order (counties in list order); here the year chunks of the main table"
+    },
+    "task_a_no_history": {
+      "frozen": "models/task_a/fallback_no_history.ubj",
+      "route": "Task A when the outage history is missing (also when both are missing)",
+      "script": "official_window_optimization_20261006/experiment.py fit_candidate; training fingerprint in models/<name>/model.json of the archive (missing_input_dropout)",
+      "table": "task_a_dropout",
+      "features": "task_a_combined",
+      "label": "winsor_02",
+      "objective": {
+        "objective": "reg:tweedie",
+        "tweedie_variance_power": 1.35
+      },
+      "rounds": 325,
+      "input_dropout": 0.25,
+      "dropout": "per (county, issue): weather columns (56 fields, 14 neighbour means, availability, run age) and history columns (hist_*, roll_*, slope_*) set missing with probability 0.25 each, availability flags set to 0; numpy default_rng(20261006 + year) over the sorted keys; before the path features and before the training filter"
+    },
+    "task_b_joint_tree": {
+      "frozen": "models/task_b/joint_tree_tweedie.ubj",
+      "route": "Task B member, weight 0.5, when the county has a usable radar frame",
+      "script": "b_jointtree_20261029/train.py fit_tweedie (W2025, seed 42), via radar_20261019/b_rxladder.py, b_multiwindow_20261016/bmw.py, score_push_20261012/b_heads.py",
+      "rows": "00/06/12/18Z issues x native leads 15..360 min x 40 counties of each fit year; targets in the next year not built; kept when truth and persistence are finite",
+      "truth": "count at the native 15-minute target divided by the denominator, when it exists and is >= 0; above 1 is missing",
+      "weather": "task_b_weather: 00Z runs only, hourly endpoints interpolated to the 15-minute target (as at inference)",
+      "order_of_operations": "training filter, then the 22 process features (b_heads.load)",
+      "table": "task_b_main",
+      "features": "task_b_joint_tree",
+      "label": "winsor_03",
+      "objective": {
+        "objective": "reg:tweedie",
+        "tweedie_variance_power": 1.35
+      },
+      "rounds": 600,
+      "note": "archived fit put the three years in one GPU matrix (QuantileDMatrix of a cupy array); here one chunk per year through a DataIter to fit in 6 GB"
     }
   },
   "assumptions": [
@@ -95,6 +160,11 @@
       "id": "A3",
       "member": "all",
       "detail": "training software versions were not archived; the repository's pinned versions are used (xgboost 3.4.1, torch 2.11)"
+    },
+    {
+      "id": "A4",
+      "member": "task_a_no_weather",
+      "detail": "row order of the single archived training matrix (counties in builder list order) replaced by the sorted year chunks"
     }
   ],
   "goal": {
@@ -107,5 +177,17 @@
       "member diagnostics against the frozen weights reported (gates below, as diagnostics)",
       "ensemble scores of the re-fit and of the frozen v1.0.0 on the same inputs, requests, truth and evaluator, reported with paired intervals; 2025 only in one locked run after every member is fixed"
     ]
+  },
+  "params": {
+    "tree_method": "hist",
+    "device": "cuda",
+    "nthread": 4,
+    "seed": 42,
+    "eta": 0.05,
+    "max_depth": 6,
+    "min_child_weight": 5,
+    "subsample": 0.9,
+    "colsample_bytree": 0.9,
+    "max_bin": 64
   }
 }
