@@ -28,6 +28,7 @@
       "features": "configs/inference.json features.task_a_joint_tree (226 = 185 combined + 12 lagavg + 9 event + 20 radar exposure)",
       "rows": "00Z issues of each fit year x 48 hourly leads x 40 counties; rows whose target falls in the next year are not built; kept when truth and persistence are finite",
       "truth": "mean of the counts at T-45, T-30, T-15 and T min divided by the denominator, only when all four exist and are >= 0; a mean above 1 is missing (not the per-quarter [0, 1] rule of the scorer)",
+      "weather": "current run = 00Z runs only, latest availability, 48 h (archived scheme current00_48h / W0_axis; a day without a usable 00Z run falls back to the previous 00Z run); lagavg = mean with the previous-day 18Z value where that run is 6 h old (archived W2 / previous18_42h). Inference instead takes the latest usable run, which differs only on days without a 00Z run. Revision 2026-12-01: first table build used the inference choice; the frozen thresholds showed the difference",
       "order_of_operations": "the training filter is applied BEFORE the 35 path features are computed (rolling and differencing along the remaining leads of each county and issue), as in the archived code; inference computes them on complete paths",
       "chunks": "one chunk per fit year, 2022, 2023, 2024 in that order, rows sorted by (county, issue, lead) within a chunk, fed to an xgboost.QuantileDMatrix through a DataIter, max_bin 64, unit weights",
       "label": "1000 * min(truth, 0.03)",

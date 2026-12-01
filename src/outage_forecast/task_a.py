@@ -29,12 +29,13 @@ def tree_output(store, spec: dict, frame: pl.DataFrame, features: list[str]) -> 
     return np.clip(p, 0, 1)
 
 
-def weather_frames(frame: pl.DataFrame, weather: pl.DataFrame, config) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """The native rows with the weather of the latest usable run ('latest', 48 h) and of the 00Z / previous-day 18Z
-    choice ('previous18', 42 h); row order of `frame`."""
+def weather_frames(frame: pl.DataFrame, weather: pl.DataFrame, config, current: str = 'latest') -> tuple[pl.DataFrame, pl.DataFrame]:
+    """The native rows with the weather of the current run (48 h) and of the 00Z / previous-day 18Z choice
+    ('previous18', 42 h); row order of `frame`. current: 'latest' usable run (inference), or 'b_00z', 00Z runs only
+    (the training matrices of the frozen models; the two differ only on days without a usable 00Z run)."""
     keys = frame.select('county', 'issue', 'target')
     counties, region_of = config.county_order, config.region_of
-    latest = with_weather(frame, select_weather(weather, keys, 48, 'latest', counties, region_of))
+    latest = with_weather(frame, select_weather(weather, keys, 48, current, counties, region_of))
     previous18 = with_weather(frame, select_weather(weather, keys, 42, 'previous18', counties, region_of))
     return latest, previous18
 

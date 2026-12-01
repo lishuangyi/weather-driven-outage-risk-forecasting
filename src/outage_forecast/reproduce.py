@@ -97,7 +97,7 @@ def task_a_joint_table(tables: TrainingTables, year: int, config: Config, months
         groups = [(c, day) for c in counties for day in range(lo, hi, 86400)]
         frame = native_frame('A', groups, tables.history, tables.mcc, config)
         frame = frame.filter(pl.col('target') < end)                      # targets in the next year are not built
-        latest, previous18 = task_a.weather_frames(frame, tables.weather, config)
+        latest, previous18 = task_a.weather_frames(frame, tables.weather, config, current='b_00z')   # current00_48h
         lagged = with_lagavg(latest, previous18)
         ev, rx, _raw = task_a.group_features(frame, tables.history, tables.radar, config)
         ev_cols, rx_cols = task_a.group_columns(frame, ev, rx)
