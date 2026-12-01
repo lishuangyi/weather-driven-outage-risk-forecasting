@@ -737,6 +737,38 @@ def export(models: Path, out_models: Path, out_config: Path) -> dict:
     return {'config': rel(out_config), 'files': len(list(Config(cfg).artifacts()))}
 
 
+# ------------------------------------------------------------------------------------------------ replay
+REPLAY_WINDOWS = {'2025 full year': [('2025-01-01', '2026-01-01')],
+                  'June-August 2025 (selection window of v1.0.0)': [('2025-06-01', '2025-09-01')],
+                  'other 9 months of 2025': [('2025-01-01', '2025-06-01'), ('2025-09-01', '2026-01-01')]}
+
+
+def replay(input_dir: Path, refit: Path, frozen: Path, reps: int = 2000, seed: int = 0, block: int = 7) -> dict:
+    """Locked comparison of the re-fitted and the frozen ensemble: same inputs, requests, truth and evaluator. Scores,
+    and paired block-bootstrap intervals (blocks of `block` consecutive issue days, the challenge score recomputed on
+    every resample) of re-fit - frozen, re-fit - persistence and frozen - persistence, per window."""
+    from .evaluation import load_cohort, score_difference
+    from .metrics import task_score
+
+    out = {'input_manifest_sha256': manifest_sha256(input_manifest(input_dir)), 'refit': {'file': Path(refit).name, 'sha256': sha256(refit)},
+           'frozen': {'file': Path(frozen).name, 'sha256': sha256(frozen)}, 'bootstrap': {'block_days': block, 'reps': reps, 'seed': seed},
+           'windows': {}}
+    for label, windows in REPLAY_WINDOWS.items():
+        entry = {}
+        for task in ('A', 'B'):
+            r = load_cohort(input_dir, refit, task, windows)
+            f = load_cohort(input_dir, frozen, task, windows)
+            assert np.array_equal(r['true'], f['true']) and np.array_equal(r['base'], f['base']), 'different cohorts'
+            entry[task] = {'cases': int(len(r['true'])), 'issue_days': r['n_days'],
+                           'score': {'refit': task_score(r['true'], r['model'])['score'], 'frozen': task_score(f['true'], f['model'])['score'],
+                                     'persistence': task_score(r['true'], r['base'])['score']},
+                           'refit - frozen': score_difference(r['day_cases'], r['true'], r['model'], f['model'], block, reps, seed),
+                           'refit - persistence': score_difference(r['day_cases'], r['true'], r['model'], r['base'], block, reps, seed),
+                           'frozen - persistence': score_difference(r['day_cases'], r['true'], f['model'], f['base'], block, reps, seed)}
+        out['windows'][label] = entry
+    return out
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='command', required=True)
@@ -760,7 +792,18 @@ def main(argv=None) -> int:
     e.add_argument('--models', type=Path, required=True)
     e.add_argument('--out-models', type=Path, default=PACKAGE_ROOT / 'models' / 'refit-v1')
     e.add_argument('--config', type=Path, default=PACKAGE_ROOT / 'configs' / 'inference_refit_v1.json')
+    r = sub.add_parser('replay', help='locked comparison of the re-fitted and the frozen ensemble on one input')
+    r.add_argument('--input-dir', type=Path, required=True)
+    r.add_argument('--refit', type=Path, required=True)
+    r.add_argument('--frozen', type=Path, required=True)
+    r.add_argument('--out', type=Path, required=True)
     a = p.parse_args(argv)
+    if a.command == 'replay':
+        result = replay(a.input_dir, a.refit, a.frozen)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(json.dumps(result, indent=2) + '\n')
+        print(json.dumps({w: {t: e[t]['score'] for t in e} for w, e in result['windows'].items()}, indent=2))
+        return 0
     if a.command == 'export':
         print(json.dumps(export(a.models, a.out_models, a.config), indent=2))
         return 0
