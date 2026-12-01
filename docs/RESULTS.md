@@ -232,7 +232,10 @@ probability (section 6).
 
 - **What is added.** A separate `p_event` = sigmoid(a + b · asinh(4000 (x̂ − x₀))), with b ≥ 0. One map per task is
   shared by leads and architectures, and it is fitted by maximum likelihood.
-- **Fit data.** The fit uses only cases whose target and truth publication come before 1 September.
+- **Fit data.** The fit uses only cases whose target comes before 1 September, labelled from the outage versions
+  published before it (`gold.labels_as_of`). The published run predates that change and filtered the final labels
+  instead; on these inputs every record is published at its observation time, so both give the same fit cases. The
+  analysis is rerun with input bindings in the next locked replay batch.
 - **What stays the same.** The challenge output and score do not change.
 - **Primary statistic.** Brier score of `p_event` minus Brier score of the challenge risk, per task, for the event
   "true risk ≥ 0.5". Paired 7-day blocks, 2,000 resamples, seed 0; 14-day blocks as sensitivity.
