@@ -1,0 +1,44 @@
+{
+  "description": "Reproduction profile of the frozen v1.0.0 ensemble: the recorded recipes, the training-time semantics recovered from the archived training code, the assumptions where a detail was not recovered, and the acceptance gates. Written before any re-fitted member was compared with its frozen weights.",
+  "sources": {
+    "recipes": "archived training code of the original competition project (experiments_st_tide/evaluation/...) and its white paper; paths relative to that project",
+    "fixed_settings": "configs/inference.json (members, weights, routing, Q95 and mixture constants, denominators) is read, never re-selected"
+  },
+  "training_inputs": {
+    "weather": "published input directories input_<year>_full (all 40 counties, 00Z and previous-day 18Z runs)",
+    "outages_radar_mcc": "data_pipeline/assemble_inputs.py --training: EAGLE-I counts of the 40 counties from 1 January of the previous year to the end of the year, MRMS frame statistics of the 40 counties, the 40 denominators of configs/inference.json",
+    "years": [2022, 2023, 2024]
+  },
+  "status_levels": {
+    "artifact-identical": "the file's SHA-256 equals the frozen artifact",
+    "numerically reproduced": "recipe implemented, training inputs audited, two identical runs agree, member gates pass",
+    "re-fitted, not numerically reproduced": "recipe implemented, member gates fail; differences published",
+    "reconstructed with assumptions": "a consequential detail was supplied rather than recovered (listed under assumptions)"
+  },
+  "gates": {
+    "panel": "Task A: every 00Z issue of 2024 (training year; functional regression, not generalization evidence), 40 counties, rows kept by the training filter",
+    "member": {"max_abs_dx": 1e-6, "max_abs_drisk": 1e-3, "compared": "raw member output on the proportion scale before clipping and blending, and the four architecture risks"},
+    "repeatability": "two fits with identical inputs and seed; a difference between them makes the comparison inconclusive (tolerances are not widened)",
+    "ensemble": {"max_abs_dscore_per_task": 0.05, "compared": "re-fitted vs frozen ensemble rescored on the same inputs, requests, truth and evaluator, in one locked run of the 2025 replay after every member is fixed"}
+  },
+  "members": {
+    "task_a_joint_tree": {
+      "frozen": "models/task_a/joint_tree.ubj",
+      "script": "a_jointtree_20261029/jointtree.py (W2025, seed 42), via a_multiwindow_20261014/mw.py, a_decay_head_20261014/run_decay.py, score_push_20261012/a_heads.py, official_window_optimization_20261006/experiment.py, regional_shared_8county_20261002/run_experiment.py",
+      "features": "configs/inference.json features.task_a_joint_tree (226 = 185 combined + 12 lagavg + 9 event + 20 radar exposure)",
+      "rows": "00Z issues of each fit year x 48 hourly leads x 40 counties; rows whose target falls in the next year are not built; kept when truth and persistence are finite",
+      "truth": "mean of the counts at T-45, T-30, T-15 and T min divided by the denominator, only when all four exist and are >= 0; a mean above 1 is missing (not the per-quarter [0, 1] rule of the scorer)",
+      "order_of_operations": "the training filter is applied BEFORE the 35 path features are computed (rolling and differencing along the remaining leads of each county and issue), as in the archived code; inference computes them on complete paths",
+      "chunks": "one chunk per fit year, 2022, 2023, 2024 in that order, rows sorted by (county, issue, lead) within a chunk, fed to an xgboost.QuantileDMatrix through a DataIter, max_bin 64, unit weights",
+      "label": "1000 * min(truth, 0.03)",
+      "params": {"tree_method": "hist", "device": "cuda", "nthread": 4, "seed": 42, "eta": 0.05, "max_depth": 6, "min_child_weight": 5, "subsample": 0.9, "colsample_bytree": 0.9, "max_bin": 64, "objective": "reg:tweedie", "tweedie_variance_power": 1.35},
+      "rounds": 600,
+      "output": "booster / 1000, clipped to [0, 1] at inference"
+    }
+  },
+  "assumptions": [
+    {"id": "A1", "member": "all", "detail": "outage history before 1 January of the previous year is not read (the archived builder used the previous calendar year plus the current one)"},
+    {"id": "A2", "member": "all", "detail": "the 35 neighbour denominators are the constants pinned in configs/inference.json; their derivation was not recovered"},
+    {"id": "A3", "member": "all", "detail": "training software versions were not archived; the repository's pinned versions are used (xgboost 3.4.1, torch 2.11)"}
+  ]
+}
