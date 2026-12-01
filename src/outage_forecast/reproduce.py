@@ -282,6 +282,7 @@ def fit(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) -> d
     data.feature_names = features
     params = p['params'] | recipe['objective']
     booster = xgb.train(params, data, num_boost_round=recipe['rounds'])
+    booster.feature_names = None          # saved like the frozen boosters; the order is the recipe's feature schema
     out.mkdir(parents=True, exist_ok=True)
     path = out / f'{member}.ubj'
     booster.save_model(path)
