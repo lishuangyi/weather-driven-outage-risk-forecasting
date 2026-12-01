@@ -1,15 +1,27 @@
 # Missing inputs and fallbacks
 
 Real feeds fail: a radar mosaic goes missing, a weather run is late, an outage feed stops. Instead of filling such
-gaps with fake values, each case has its own model trained **without** that input. The route is chosen per county
-and issue, and every run reports which route each forecast used.
+gaps with fake values, each case has its own model trained **without** that input. Every run reports which route each
+forecast used. The routes are not all decided at the same level:
+
+- **outage history and radar**: per county and issue time; every lead of that issue takes the same route;
+- **weather, Task A**: per county, issue time **and lead**. The flag is tested on each target hour, so one issue of
+  one county can use the ensemble for its early leads and the weather-free tree for the leads that no usable run
+  covers;
+- **weather, Task B**: no separate route; the members run with missing weather values.
+
+What "weather available" means in Task B: `weather_available = 1` when a 00Z run can be identified for the target
+from either hourly endpoint (and the two endpoints do not resolve to different runs). The 15-minute values are
+interpolated only when **both** endpoints come from that run, so a target with one endpoint missing has
+`weather_available = 1` and missing values. The frozen models were trained with this definition, so it is kept and
+pinned by `tests/test_weather_flags.py`.
 
 ## Routes
 
 | Missing input (per county and issue) | Task A | Task B |
 |---|---|---|
 | radar: no usable frame in the 24 h before T | joint tree → radar-free event tree; weights unchanged | joint tree → five-family radar-free tree system |
-| weather: no usable run, or none of TMP / GUST / CAPE | persistence-anchored weather-free tree replaces the ensemble | members kept, weather features missing |
+| weather: no usable run, or none of TMP / GUST / CAPE (Task A: per target lead) | persistence-anchored weather-free tree replaces the ensemble for that lead | members kept, weather features missing |
 | outage history: no usable record | history-free tree, trained with masked inputs, replaces everything | monthly median outage share of the county (climatology) |
 
 Missing history takes priority over missing weather. The model files and the routing rules are in

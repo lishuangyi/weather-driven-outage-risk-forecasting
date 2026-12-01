@@ -38,8 +38,9 @@ Feature code: `src/outage_forecast/features/` (`history.py`, `weather.py`, `rada
 | `task_b/fallback_no_history_climatology.json` | monthly median outage share per county | Task B without outage history |
 
 Predictions are `clip(Σ weight × member, 0, 1)`. Task B is predicted on 15-minute leads and held over each 5-minute
-target. The routing between members and fallbacks is decided per county and issue, and each run reports the path
-it used on stderr.
+target. The history and radar routes are decided per county and issue; the Task A weather route per county, issue
+and lead, so one issue can mix the ensemble and the weather-free tree across its leads (see
+[MISSING_INPUTS.md](MISSING_INPUTS.md)). Each run reports the path it used on stderr.
 
 ## Design notes
 
