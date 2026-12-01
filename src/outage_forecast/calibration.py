@@ -29,6 +29,7 @@ import numpy as np
 
 from .alerts import epoch
 from .evaluation import mae_difference
+from .provenance import binding
 from .warehouse import build
 
 PROTOCOL = {'fit': ['2025-06-01', '2025-09-01'], 'evaluate': ['2025-09-01', '2026-01-01'], 'cutoff': '2025-09-01',
@@ -125,7 +126,8 @@ def _day_sums(issue_s: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, np.n
 def analyse(input_dir: Path, predictions: Path, name: str = 'model', protocol: dict = PROTOCOL) -> dict:
     cases = load_cases(input_dir, predictions)
     p = protocol['primary']
-    out = {'model': name, 'predictions': Path(predictions).name, 'protocol': protocol, 'tasks': {}}
+    out = {'model': name, 'predictions': Path(predictions).name, 'protocol': protocol,
+           'binding': binding(input_dir, predictions, protocol), 'tasks': {}}
     for task in ('A', 'B'):
         t = cases['task'] == task
         f, e = t & fit_mask(cases, protocol), t & eval_mask(cases, protocol)

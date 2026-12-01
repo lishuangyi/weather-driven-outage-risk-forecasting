@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from .metrics import task_score
+from .provenance import binding
 from .warehouse import build
 
 PRIMARY = {'task': 'A', 'statistic': 'risk MAE difference', 'block_days': 7, 'reps': 2000, 'seed': 0}
@@ -86,7 +87,9 @@ def load_cohort(input_dir: Path, predictions: Path, task: str, scope: tuple[str,
 
 def analyse(input_dir: Path, predictions: Path, name: str, scope: tuple[str, str] | None = None,
             score_reps: int = 1000) -> dict:
-    out = {'model': name, 'predictions': Path(predictions).name, 'scope': scope, 'primary': PRIMARY, 'tasks': {}}
+    out = {'model': name, 'predictions': Path(predictions).name, 'scope': scope, 'primary': PRIMARY,
+           'binding': binding(input_dir, predictions, {'scope': scope, 'primary': PRIMARY, 'score_reps': score_reps}),
+           'tasks': {}}
     for task in ('A', 'B'):
         c = load_cohort(input_dir, predictions, task, scope)
         err_m, err_b = np.abs(c['model'] - c['true']), np.abs(c['base'] - c['true'])

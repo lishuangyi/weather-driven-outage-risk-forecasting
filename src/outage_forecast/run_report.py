@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import hashlib
 import json
 import os
 import platform
@@ -28,6 +27,7 @@ from importlib import metadata
 from pathlib import Path
 
 from .config import PACKAGE_ROOT, Config
+from .provenance import BindingError, sha256, verify  # noqa: F401  (BindingError re-exported)
 from .warehouse import build, intervals, run_scoring
 
 SPEC = PACKAGE_ROOT / 'configs' / 'benchmark.json'
@@ -41,12 +41,6 @@ MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augus
 
 
 # ------------------------------------------------------------------------------------------------ provenance
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with Path(path).open('rb') as f:
-        for block in iter(lambda: f.read(1 << 20), b''):
-            h.update(block)
-    return h.hexdigest()
 
 
 def _git(*args: str) -> str:
@@ -175,6 +169,22 @@ def evaluate(con, predictions: Path, window) -> dict:
     return {'prediction_checks': checks, 'issue_days_scored': issue_days, 'tasks': tasks}
 
 
+def _entry(e) -> dict:
+    """An analysis entry of the spec: {'path', 'predictions' (key), 'input' (key)}; a bare path is a legacy entry."""
+    return {'path': e} if isinstance(e, str) else e
+
+
+def analysis_record(name: str, entry: dict, spec: dict, resolve) -> dict:
+    """The analysis file's hash, and its binding verified against the predictions file and input the spec declares
+    for it (provenance.verify raises when a file was replaced after the analysis was run)."""
+    path = resolve(entry['path'])
+    data = json.loads(path.read_text())
+    predictions = resolve(spec['predictions'][entry['predictions']]['path']) if 'predictions' in entry else None
+    input_dir = resolve(spec['inputs'][entry['input']]) if 'input' in entry else None
+    return {'sha256': sha256(path), 'predictions': data['predictions'],
+            'binding': verify(name, data, predictions, input_dir)}
+
+
 def run(spec_path: Path = SPEC, out: Path = REPORT) -> dict:
     t0 = time.time()
     spec = json.loads(Path(spec_path).read_text())
@@ -203,12 +213,10 @@ def run(spec_path: Path = SPEC, out: Path = REPORT) -> dict:
                                               'model': spec['predictions'][e['predictions']]['model'],
                                               'window': [list(i) for i in intervals(e['window'])] or None, **result}
         con.close()
-    report['uncertainty'] = {p: {'sha256': sha256(resolve(p)),
-                                 'predictions': json.loads(resolve(p).read_text())['predictions']}
-                             for p in spec.get('uncertainty', [])}
-    report['analyses'] = {name: {'path': p, 'sha256': sha256(resolve(p)),
-                                 'predictions': json.loads(resolve(p).read_text())['predictions']}
-                          for name, p in spec.get('analyses', {}).items()}
+    entries = [_entry(e) for e in spec.get('uncertainty', [])]
+    report['uncertainty'] = {e['path']: analysis_record(e['path'], e, spec, resolve) for e in entries}
+    report['analyses'] = {name: {'path': _entry(e)['path'], **analysis_record(name, _entry(e), spec, resolve)}
+                          for name, e in spec.get('analyses', {}).items()}
     report['seconds'] = round(time.time() - t0)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)

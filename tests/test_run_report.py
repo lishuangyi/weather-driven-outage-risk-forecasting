@@ -76,3 +76,67 @@ def test_documentation_tables_match_the_committed_report():
     assert report['code']['uncommitted_changes'] == [], 'the committed report must come from a clean checkout'
     for doc in ('README.md', 'docs/RESULTS.md'):
         assert '<!-- run-report:' in (PACKAGE_ROOT / doc).read_text()
+
+
+# ---------------------------------------------------------------- analyses bound to the files they read (brief 4.7)
+def _bound_spec(tmp_path, predictions, input_dir, analysis_path):
+    spec = json.loads(_spec(tmp_path, predictions).read_text())
+    spec['inputs']['mini'] = str(input_dir)
+    spec['evaluations'] = spec['evaluations'][:1]
+    spec['uncertainty'] = [{'path': str(analysis_path), 'predictions': 'p', 'input': 'mini'}]
+    path = tmp_path / 'spec_bound.json'
+    path.write_text(json.dumps(spec))
+    return path
+
+
+@pytest.fixture
+def bound_analysis(tmp_path, fixture_copy):
+    """A bootstrap analysis of a copied predictions file on a copied input, as the spec declares them."""
+    import shutil
+
+    from outage_forecast.evaluation import analyse
+
+    predictions = tmp_path / 'predictions.parquet'
+    shutil.copyfile(EXPECTED, predictions)
+    analysis = tmp_path / 'bootstrap.json'
+    analysis.write_text(json.dumps(analyse(fixture_copy, predictions, 'fixture', score_reps=20)))
+    return predictions, fixture_copy, analysis
+
+
+def test_report_verifies_the_binding_of_an_analysis(tmp_path, bound_analysis):
+    predictions, input_dir, analysis = bound_analysis
+    report = run(_bound_spec(tmp_path, predictions, input_dir, analysis), tmp_path / 'report.json')
+    binding = report['uncertainty'][str(analysis)]['binding']
+    assert binding['status'] == 'verified' and binding['predictions_sha256'] == sha256(predictions)
+
+
+def test_report_rejects_a_predictions_file_replaced_under_the_same_name(tmp_path, bound_analysis):
+    import polars as pl
+
+    from outage_forecast.provenance import BindingError
+
+    predictions, input_dir, analysis = bound_analysis
+    x0 = pl.col('architecture_id').replace_strict({'ARC01': 0.001, 'ARC02': 0.00117, 'ARC03': 0.00143, 'ARC04': 0.0016})
+    p = pl.read_parquet(predictions).with_columns(pl.col('predicted_x') * 0.5)   # a different but valid file
+    p.with_columns((1 / (1 + (-(4000 * (pl.col('predicted_x') - x0.cast(pl.Float64))).clip(-700, 700)).exp()))
+                   .alias('predicted_risk')).write_parquet(predictions)
+    with pytest.raises(BindingError, match='predictions predictions.parquet'):
+        run(_bound_spec(tmp_path, predictions, input_dir, analysis), tmp_path / 'report.json')
+
+
+def test_report_rejects_a_changed_input(tmp_path, bound_analysis):
+    from outage_forecast.provenance import BindingError
+
+    predictions, input_dir, analysis = bound_analysis
+    (input_dir / 'radar' / 'mrms_county_series.parquet').unlink()      # same name for every other file
+    with pytest.raises(BindingError, match='input'):
+        run(_bound_spec(tmp_path, predictions, input_dir, analysis), tmp_path / 'report.json')
+
+
+def test_an_analysis_without_binding_is_reported_as_legacy(tmp_path, bound_analysis):
+    predictions, input_dir, analysis = bound_analysis
+    data = json.loads(analysis.read_text())
+    del data['binding']
+    analysis.write_text(json.dumps(data))
+    report = run(_bound_spec(tmp_path, predictions, input_dir, analysis), tmp_path / 'report.json')
+    assert report['uncertainty'][str(analysis)]['binding']['status'].startswith('legacy record')
