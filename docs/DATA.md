@@ -20,8 +20,12 @@ incomplete file stops the run with exit code 2.
 | `test-window` | `data/inputs/input_2025/`: issues 2025-06-01 … 08-31, 618,240 requests | 75 MB |
 | `training` | `data/inputs/input_{2022,2023,2024}_full/`: every issue of the year | 3 × ~270 MB |
 | `full-2025` | `data/inputs/input_2025_full/`: every issue of 2025 | 290 MB |
+| `training-40c` | `data/training/training_{2022,2023,2024}/`: outages, radar and denominators of all 40 counties, for `make refit` ([REPRODUCTION.md](REPRODUCTION.md)) | 99 MB |
+| `refit-models` | `models/refit-v1/`: the re-fitted v1 ensemble (`configs/inference_refit_v1.json`) | 38 MB |
 
-Weather covers 40 counties (5 forecast + 35 neighbours). Outages and radar cover the 5 forecast counties.
+Weather covers 40 counties (5 forecast + 35 neighbours). Outages and radar cover the 5 forecast counties, except in
+`training-40c`. The last two groups belong to release v1.3.0 (`artifacts/release_v1.3.0.json`; built by
+`scripts/make_release_assets.py`, with a `NOTICE.md` of sources and licences).
 
 ## Availability rules (replay assumptions)
 

@@ -18,7 +18,8 @@ below). The frozen v1.0.0 stays the reference model; the re-fit is a separate, v
 ```bash
 python -m pip install -r requirements/cuda.txt -r requirements/dev.txt && python -m pip install -e . --no-deps
 python scripts/download_artifacts.py training full-2025      # 2022-2024 inputs (weather of all 40 counties) + 2025
-# 40-county outage counts, radar and denominators for each training year (outputs of the data pipeline, DATA.md):
+python scripts/download_artifacts.py training-40c            # 40-county outages, radar, denominators (release v1.3.0)
+# or build them from the outputs of the data pipeline (DATA.md):
 for y in 2022 2023 2024; do
   python data_pipeline/assemble_inputs.py --training --start $y-01-01 --end $((y+1))-01-01 --outages-from $((y-1))-01-01 \
     --outages <work>/eaglei_counts_$((y-1)).parquet <work>/eaglei_counts_$y.parquet --radar <work>/radar_series_$y.parquet \
@@ -28,8 +29,9 @@ make refit                                                    # = bash scripts/r
 python infer.py --input-dir data/inputs/input_2025_full --output out/refit_2025.csv --config configs/inference_refit_v1.json
 ```
 
-The 40-county training inputs (99 MB) are not yet published as a release asset, so for now they need a local build
-of the data pipeline. `make refit` needs a CUDA GPU (6 GB was enough; the GRU fits peaked at 2 GB), about 9 GB of RAM
+The `training-40c` asset (99 MB, with a `NOTICE.md` of sources and licences) belongs to release v1.3.0, which is
+prepared but not yet published; until then the inputs need a local build of the data pipeline. CPU users can
+download the re-fitted models instead of fitting them (`download_artifacts.py refit-models`). `make refit` needs a CUDA GPU (6 GB was enough; the GRU fits peaked at 2 GB), about 9 GB of RAM
 and 10 GB of disk. On an i7-9750H with an RTX 2060 the 18 tables took 46 min and the 14 fits 42–46 min.
 Table and fit steps write a JSON receipt (rows, seconds, peak memory, SHA-256) and are skipped when their receipt
 exists, so an interrupted run resumes; skipping does not re-check the output files. Export runs every time.
@@ -140,4 +142,4 @@ prediction files and of the inputs).
 | member diagnostics against the frozen weights | reported above |
 | ensemble scores on 2025, one locked run | reported above |
 | numerical identity with the frozen weights | not reached; not a goal (training-time weather not recovered) |
-| run from a clean checkout | pending: the 40-county training inputs are not yet published as a release asset (needs a local data-pipeline build) |
+| run from a clean checkout | pending: release v1.3.0 (training inputs and re-fitted models) prepared, not yet published; cold run in a fresh clone pending |

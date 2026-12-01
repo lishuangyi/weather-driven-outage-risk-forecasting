@@ -4,9 +4,11 @@
     python scripts/download_artifacts.py test-window          # 2025 evaluation inputs (75 MB) -> data/inputs/input_2025/
     python scripts/download_artifacts.py training             # 2022-2024 full-year inputs (0.8 GB) -> data/inputs/
     python scripts/download_artifacts.py reference            # reference models (0.4 MB) -> models/reference/
+    python scripts/download_artifacts.py training-40c         # 40-county outages, radar, MCC 2022-2024 (99 MB) -> data/training/
+    python scripts/download_artifacts.py refit-models         # re-fitted v1 models (38 MB) -> models/refit-v1/
     python scripts/download_artifacts.py all
 
-Assets and checksums are pinned in artifacts/release_v1.0.0.json. Downloads go through the GitHub CLI (`gh`) when it is
+Assets and checksums are pinned in the release manifests artifacts/release_*.json. Downloads go through the GitHub CLI (`gh`) when it is
 installed and logged in, otherwise plain HTTPS. Archives are cached in data/cache/ and extracted only after the
 checksum matches. Inference itself never needs the network.
 """
@@ -23,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / 'artifacts' / 'release_v1.0.0.json'
+MANIFESTS = sorted((ROOT / 'artifacts').glob('release_v*.json'))
 CACHE = ROOT / 'data' / 'cache'
 
 
@@ -57,14 +59,16 @@ def extract(archive: Path, destination: Path) -> None:
 
 
 def main() -> int:
-    manifest = json.loads(MANIFEST.read_text())
-    groups = sorted({a['group'] for a in manifest['assets']})
+    manifests = [json.loads(m.read_text()) for m in MANIFESTS]
+    assets = [(m, a) for m in manifests for a in m['assets']]
+    groups = sorted({a['group'] for _, a in assets})
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('groups', nargs='+', choices=groups + ['all'])
     p.add_argument('--keep-archives', action='store_true', help='keep the downloaded archives in data/cache/')
     a = p.parse_args()
-    wanted = set(groups) if 'all' in a.groups else set(a.groups)
-    for asset in manifest['assets']:
+    published = {x['group'] for m, x in assets if not m.get('status', '').startswith('prepared')}
+    wanted = published if 'all' in a.groups else set(a.groups)
+    for manifest, asset in assets:
         if asset['group'] not in wanted:
             continue
         archive = CACHE / asset['name']

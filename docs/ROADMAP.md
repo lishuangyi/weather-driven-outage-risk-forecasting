@@ -11,4 +11,8 @@
 | 6a. Re-fit of v1 | `make refit`: 14 members from the public 2022–2024 inputs, identical files from two builds on one machine, member diagnostics on 2024, one pre-registered 2025 replay against the frozen ensemble ([REPRODUCTION.md](REPRODUCTION.md)) | done locally; release assets (40-county training inputs, re-fitted models) not yet published |
 | 7. Command chain (generalization phase) | `prepare → fit → predict → evaluate` with explicit inputs and windows; `fit` runs without 2025 inputs or outer truth; training-data manifest | planned |
 | 8. Experiments, generalization (locked protocol) | Task A event-state features; 5 vs 40 training counties; threshold event-probability head; small tuning and a LightGBM control; optional: quantiles, sequence model, availability stress test | planned |
-| 9. Locked replay batch | one retrospective replay of 2025 with new candidates, the frozen v1.0.0 control and the full regression after the fixes (fixed input snapshot and request set); calibration, alert and bootstrap analyses rerun with bindings; a fixed-budget alert replay (same rolling 30-day cap per county for every method) | planned |
+| 9. Locked replay batch (2025, retrospective) | one retrospective replay of 2025 with new candidates, the frozen v1.0.0 control and the full regression after the fixes (fixed input snapshot and request set); calibration, alert and bootstrap analyses rerun with bindings; a fixed-budget alert replay (same rolling 30-day cap per county for every method) | planned |
+
+**2025 is consumed.** It selected the v1 members and weights (June–August), informed a fallback decision
+(January–May), scored the reference trainer and the re-fit replay. Results on 2025 are retrospective from now on; new
+candidates need a test window named in advance and not used in development (`configs/protocol.json`, `sealed`).
