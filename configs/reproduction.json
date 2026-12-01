@@ -412,6 +412,6 @@
     "python": "3.12",
     "gpu": "CUDA GPU with about 6 GB (NVIDIA GeForce RTX 2060 used); the archived recipes fit on the GPU",
     "packages": "requirements/cuda.txt (xgboost 3.4.1, torch 2.11.0+cu128, cupy-cuda12x 14.2.0)",
-    "determinism": "byte-identical artifacts were checked on this machine and stack only"
+    "determinism": "two runs from scratch gave byte-identical tables (18/18), exported model files (126/126) and configuration on this machine and stack (driver 621.40, CUDA 12.8); other GPUs and versions are not checked; receipt artifacts/reproduction/refit_v1_lock.json"
   }
 }
