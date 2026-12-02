@@ -27,7 +27,7 @@ python demo/run_demo.py --check-only                                            
 | `--device cpu\|cuda` | default: CUDA when available |
 
 The tool never changes a prediction or an input file. `notebooks/demo.ipynb` runs the same tool from Jupyter
-(`pip install -r requirements/notebook.txt`) and shows the scores and charts inline.
+(`uv pip install --python .venv/bin/python -r requirements/notebook.txt`) and shows the scores and charts inline.
 
 Two developer checks build on it: `demo/check_summary.py` renders the summary page for several selections, and
 `demo/check_months.py` scores every month of a year.

@@ -16,7 +16,7 @@ below). The frozen v1.0.0 stays the reference model; the re-fit is a separate, v
 ## Run it
 
 ```bash
-python -m pip install -r requirements/cuda.txt -r requirements/dev.txt && python -m pip install -e . --no-deps
+make setup-cuda && source .venv/bin/activate                 # uv: pinned CUDA 12.8 closure in .venv
 python scripts/download_artifacts.py training full-2025      # 2022-2024 inputs (weather of all 40 counties) + 2025
 python scripts/download_artifacts.py training-40c            # 40-county outages, radar, denominators (release v1.3.0)
 # or build them from the outputs of the data pipeline (DATA.md):

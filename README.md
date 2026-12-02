@@ -31,18 +31,23 @@ such multi-day events are the first planned experiment ([docs/ROADMAP.md](docs/R
 
 ## Quick start (CPU)
 
-Requires Python 3.12 on Linux or WSL. Release assets are downloaded over HTTPS (or with the GitHub CLI when it is
-installed) and checked against the SHA-256 in `artifacts/release_v1.0.0.json`.
+Runs on Linux or WSL with [uv](https://docs.astral.sh/uv/), which also installs Python 3.12 when it is missing.
+Release assets are downloaded over HTTPS (or with the GitHub CLI when it is installed) and checked against the
+SHA-256 in `artifacts/release_v1.0.0.json`.
 
 ```bash
 git clone https://github.com/lishuangyi/weather-driven-outage-risk-forecasting.git
 cd weather-driven-outage-risk-forecasting
-make setup            # CPU environment: pinned requirements + editable install
+make setup            # .venv with uv: pinned CPU requirements + editable install (make setup-cuda for a GPU)
 make models data      # frozen models (39 MB) + June–August 2025 inputs (75 MB), SHA-256 verified
 make test             # test suite on a 2-day input in tests/fixtures (13,440 requests)
 make predict          # out/predictions.csv: 618,240 forecasts, about 1 min on CPU
 make warehouse        # out/warehouse.duckdb: features, labels, quality checks, scores
 ```
+
+The make targets use `.venv/bin/python` when it exists. The pinned dependency closures are `requirements/cpu.txt`
+and `requirements/cuda.txt` (CUDA 12.8 wheels; the NVIDIA driver is the only system requirement). Without uv,
+`make setup-pip` installs the CPU closure with pip into the active Python 3.12.
 
 Three entry points:
 

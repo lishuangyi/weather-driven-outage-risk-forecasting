@@ -1,11 +1,21 @@
-PY ?= python
+VENV ?= .venv
+PY ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python)
+UV ?= uv
+# uv reads every index for every pin, as pip does (the PyTorch index also serves numpy, setuptools, ...)
+UV_PIP = $(UV) pip install --python $(VENV)/bin/python --index-strategy unsafe-best-match
 INPUT ?= data/inputs/input_2025
 OUT ?= out/predictions.csv
 FROZEN_2025 ?= out/frozen_2025_full.csv
 
-.PHONY: setup models data predict warehouse sql-smoke refit train bootstrap calibration alerts report demo test lint
-setup:            ## CPU environment (Python 3.12)
-	$(PY) -m pip install -r requirements/cpu.txt -r requirements/dev.txt && $(PY) -m pip install -e . --no-deps
+.PHONY: setup setup-cuda setup-pip models data predict warehouse sql-smoke refit train bootstrap calibration alerts report demo test lint
+setup:            ## CPU environment in .venv with uv (Python 3.12, pinned requirements + editable install)
+	test -x $(VENV)/bin/python || $(UV) venv -p 3.12 $(VENV)
+	$(UV_PIP) -r requirements/cpu.txt -r requirements/dev.txt && $(UV_PIP) --no-deps -e .
+setup-cuda:       ## CUDA 12.8 environment in .venv with uv (training, make refit, GPU inference)
+	test -x $(VENV)/bin/python || $(UV) venv -p 3.12 $(VENV)
+	$(UV_PIP) -r requirements/cuda.txt -r requirements/dev.txt && $(UV_PIP) --no-deps -e .
+setup-pip:        ## CPU environment with pip into the active Python 3.12 (no uv)
+	python -m pip install -r requirements/cpu.txt -r requirements/dev.txt && python -m pip install -e . --no-deps
 models:           ## download the frozen models (39 MB)
 	$(PY) scripts/download_artifacts.py models
 data:             ## download the 2025 evaluation-window inputs (75 MB)
@@ -17,7 +27,7 @@ warehouse:        ## DuckDB warehouse of the inputs + scores of out/predictions.
 sql-smoke:        ## DuckDB warehouse on the 2-day fixture, scored with the recorded predictions; needs no model files
 	PYTHONPATH=src $(PY) -m outage_forecast.warehouse build --input-dir tests/fixtures/mini_input --predictions tests/fixtures/expected_predictions.parquet --db out/smoke.duckdb
 refit:            ## re-fit the v1 ensemble from the public inputs + 40-county training inputs (GPU, about 1-1.5 h): configs/inference_refit_v1.json
-	bash scripts/reproduce_v1.sh
+	PY=$(PY) bash scripts/reproduce_v1.sh
 train:            ## reference model from scratch: needs `python scripts/download_artifacts.py training full-2025` (≈3 min on GPU)
 	PYTHONPATH=src $(PY) -m outage_forecast.reference train
 bootstrap:        ## paired block-bootstrap CI vs persistence on 2025 (needs full-2025 inputs and FROZEN_2025 predictions, ≈5 min)

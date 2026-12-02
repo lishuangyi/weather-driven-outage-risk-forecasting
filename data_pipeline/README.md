@@ -4,7 +4,7 @@
 and `--input-dir`.
 
 ```bash
-python -m pip install -r requirements/data.txt      # on top of requirements/cpu.txt; HRRR decoding also needs libblosc
+uv pip install --python .venv/bin/python -r requirements/data.txt   # on top of make setup; HRRR decoding also needs libblosc
 bash data_pipeline/build_inputs.sh --start 2025-06-01 --end 2025-09-01 --out data/inputs/input_2025     # all stages
 bash data_pipeline/build_inputs.sh assemble                                                          # or named stages
 ```
