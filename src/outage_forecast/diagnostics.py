@@ -64,6 +64,7 @@ class Diagnostics:
     """
     def __init__(self, keep_members: bool = False):
         self.error: str | None = None
+        self.started = False
         self.keep_members = keep_members
         self.routes: dict[str, pl.DataFrame] = {}
         self.members: dict[str, dict[str, pl.DataFrame]] = {'A': {}, 'B': {}}
@@ -72,6 +73,13 @@ class Diagnostics:
         self.outages: dict[str, dict] = {}
         self.anchors: pl.DataFrame | None = None
         self.extra: dict = {}
+
+    def begin(self) -> None:
+        """Called once at the start of a run: a collector holds one run (its routes, groups and members are not
+        reset)."""
+        if self.started:
+            raise ValueError('a Diagnostics collects one run; create a new one for each forecast')
+        self.started = True
 
     def record_run(self, anchors: pl.DataFrame, extra: dict) -> None:
         self.anchors, self.extra = anchors, extra

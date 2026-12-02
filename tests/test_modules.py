@@ -90,3 +90,15 @@ def test_member_outputs_rebuild_the_main_blend(setup):
     assert joined.height and np.array_equal(joined['rebuilt'].to_numpy(), joined['p'].to_numpy())
     b = diag.members['B']
     assert {'gru', 'joint_tree'} <= set(b) and b['gru']['value'].dtype == pl.Float32
+
+
+def test_a_diagnostics_collector_holds_one_run_and_reports_the_backend_device(setup):
+    from outage_forecast import diagnostics
+    from outage_forecast.models.store import ModelStore
+    from outage_forecast.pipeline import forecast
+    config, tables = setup
+    diag = diagnostics.Diagnostics()
+    forecast(tables, config, 'auto', models=ModelStore(config, 'cpu'), diag=diag)
+    assert diag.extra['device'] == 'cpu'
+    with pytest.raises(ValueError):
+        forecast(tables, config, 'cpu', diag=diag)

@@ -114,6 +114,8 @@ Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-fixed-
 
 ## Usage
 
+With the environment active (`source .venv/bin/activate`):
+
 | Task | Command |
 |---|---|
 | Forecast an input directory | `python infer.py --input-dir <dir> --output <file.csv>` |

@@ -42,7 +42,7 @@ registry. A task module holds the order of the blend and the precedence of its f
 | Module | Responsibility |
 |---|---|
 | `reproduce/` | re-fit of the v1 ensemble from public data (`python -m outage_forecast.reproduce`, `make refit`): `recipes` (profile), `tables` (training tables), `trees`, `gru`, `families` (fits and comparisons), `_export` (runtime configuration), `_replay` (locked 2025 replay), `cli` |
-| `reference.py`, `workflow.py` | reference trainer on the SQL training table; explicit prepare → fit → predict → evaluate workflow with as-of labels |
+| `reference.py`, `workflow.py` | reference trainer on the DuckDB training table (`gold.*` views, not the Python inference features); `workflow` prepares point-in-time features and as-of labels and evaluates predictions (`prepare`, `evaluate`) |
 | `warehouse.py` + `sql/` | DuckDB warehouse: bronze/silver/gold layers, quality checks, the official scorer |
 | `evaluation.py`, `metrics.py`, `calibration.py`, `alerts.py` | paired block bootstrap, challenge score, event probability, alert replay |
 | `provenance.py`, `run_report.py` | input and prediction digests; the versioned run report and the tables in the docs |
@@ -70,11 +70,13 @@ frame = forecast(tables, config, 'cpu')
 ```
 
 **Model files.** To use other model files, write a configuration that points at them. Copy
-`configs/inference.json`, change `path` / `weights` / `checkpoint` and their `sha256`, and keep the feature schema
-of each member. `Config.load` refuses a file whose hash differs. `python infer.py --config <file>` selects the
+`configs/inference.json`, change `path` / `weights` / `normalizer` / `checkpoint` and their `sha256` fields (the
+Task A GRU has separate weights and normalizer files, the Task B GRU one checkpoint), and keep the feature schema of
+each member. `Config.load` refuses a file whose hash differs. `python infer.py --config <file>` selects the
 configuration, and `reproduce export` writes one for re-fitted files.
 
-**Model backend.** `forecast(..., models=backend)` replaces how members are evaluated. A backend has `device`,
+**Model backend.** `forecast(..., models=backend)` replaces how members are evaluated (on the backend's own
+device). A backend has `device`,
 `tree(path, x, rounds=None)` and `gru(task, frame, raw, lead_step, leads, q95)`, and returns float32 arrays aligned
 with the input rows. Typical uses are a stub that returns constants in a test, a wrapper that records or perturbs
 member inputs, or another runtime. `tests/test_modules.py` wraps `ModelStore` with a recorder and checks that the
@@ -85,7 +87,7 @@ output stays byte-identical.
 ```python
 from outage_forecast.diagnostics import Diagnostics
 
-diag = Diagnostics(keep_members=True)
+diag = Diagnostics(keep_members=True)            # one collector per run
 frame = forecast(tables, config, 'cpu', diag=diag)
 diag.routes['A']              # county, issue, lead_minutes, route (main | main_no_radar | no_weather | no_history)
 diag.members['A']['gru']      # county, issue, lead_minutes, value: the member's output before blending

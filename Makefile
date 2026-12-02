@@ -1,21 +1,25 @@
 VENV ?= .venv
+# the interpreter of every target: PY when given (command line or environment), else .venv/bin/python when it exists
 PY ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python)
 UV ?= uv
+# setup installs into PY when it is given, else into .venv (created with uv when missing)
+SETUP_PY = $(if $(filter command line environment,$(origin PY)),$(PY),$(VENV)/bin/python)
+MAKE_VENV = $(if $(filter command line environment,$(origin PY)),true,test -x $(VENV)/bin/python || $(UV) venv -p 3.12 $(VENV))
 # uv reads every index for every pin, as pip does (the PyTorch index also serves numpy, setuptools, ...)
-UV_PIP = $(UV) pip install --python $(VENV)/bin/python --index-strategy unsafe-best-match
+UV_PIP = $(UV) pip install --python $(SETUP_PY) --index-strategy unsafe-best-match
 INPUT ?= data/inputs/input_2025
 OUT ?= out/predictions.csv
 FROZEN_2025 ?= out/frozen_2025_full.csv
 
 .PHONY: setup setup-cuda setup-pip models data predict warehouse sql-smoke refit train bootstrap calibration alerts report demo test lint
-setup:            ## CPU environment in .venv with uv (Python 3.12, pinned requirements + editable install)
-	test -x $(VENV)/bin/python || $(UV) venv -p 3.12 $(VENV)
+setup:            ## CPU environment with uv (.venv, or PY=<python>): pinned requirements + editable install
+	$(MAKE_VENV)
 	$(UV_PIP) -r requirements/cpu.txt -r requirements/dev.txt && $(UV_PIP) --no-deps -e .
-setup-cuda:       ## CUDA 12.8 environment in .venv with uv (training, make refit, GPU inference)
-	test -x $(VENV)/bin/python || $(UV) venv -p 3.12 $(VENV)
+setup-cuda:       ## CUDA 12.8 environment with uv (.venv, or PY=<python>): training, make refit, GPU inference
+	$(MAKE_VENV)
 	$(UV_PIP) -r requirements/cuda.txt -r requirements/dev.txt && $(UV_PIP) --no-deps -e .
-setup-pip:        ## CPU environment with pip into the active Python 3.12 (no uv)
-	python -m pip install -r requirements/cpu.txt -r requirements/dev.txt && python -m pip install -e . --no-deps
+setup-pip:        ## CPU environment with pip into PY (no uv)
+	$(PY) -m pip install -r requirements/cpu.txt -r requirements/dev.txt && $(PY) -m pip install -e . --no-deps
 models:           ## download the frozen models (39 MB)
 	$(PY) scripts/download_artifacts.py models
 data:             ## download the 2025 evaluation-window inputs (75 MB)

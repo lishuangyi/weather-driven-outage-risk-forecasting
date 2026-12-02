@@ -42,13 +42,16 @@ def resolve_device(device: str) -> str:
 def forecast(tables: InputTables, config: Config, device: str = 'auto', models: ModelBackend | None = None,
              diag: diagnostics.Diagnostics | None = None) -> pl.DataFrame:
     """Predictions for every request of the tables: the request columns, p (float64 proportion), predicted_x and
-    predicted_risk (formatted strings), sorted by issue then request row. models defaults to ModelStore(config, device);
-    diag (optional) collects routes, coverage and, with keep_members, member outputs."""
+    predicted_risk (formatted strings), sorted by issue then request row.
+    models: the model backend; default ModelStore(config, device). A supplied backend runs on its own device, and
+    `device` is then ignored. diag: a new Diagnostics (one per run) that collects routes, coverage and, with
+    keep_members, member outputs."""
     started = time.perf_counter()
-    device = resolve_device(device)
+    if models is None:
+        models = ModelStore(config, resolve_device(device))
     torch.set_num_threads(4)
     diag = diag if diag is not None else diagnostics.Diagnostics()
-    models = models if models is not None else ModelStore(config, device)
+    diag.begin()
     model_outages = model_outage_view(tables.outages)
     history = OutageHistory(model_outages)
     diag.outage_view(tables.outages, model_outages)
@@ -69,7 +72,7 @@ def forecast(tables: InputTables, config: Config, device: str = 'auto', models: 
             anchors = result.anchors
         log.info('Task %s: %d native rows (%.1f s)', task, frame.height, time.perf_counter() - started)
     result = output.assemble(tables.requests, native, anchors, config)
-    diag.record_run(anchors, {'device': device, 'radar_rows': 0 if tables.radar is None else tables.radar.height,
+    diag.record_run(anchors, {'device': models.device, 'radar_rows': 0 if tables.radar is None else tables.radar.height,
                               'weather_rows': tables.weather.height, 'outage_rows': tables.outages.height})
     return result
 
