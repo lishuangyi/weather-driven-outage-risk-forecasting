@@ -5,7 +5,7 @@ import pytest
 
 from conftest import EXPECTED, FIXTURE
 from outage_forecast.config import PACKAGE_ROOT
-from outage_forecast.run_report import REPORT, render, run, sha256
+from outage_forecast.run_report import BLOCK, REPORT, render, run, sha256
 from outage_forecast.warehouse import build
 
 DAY_1, DAY_2, DAY_3 = '2025-07-08', '2025-07-09', '2025-07-10'
@@ -74,8 +74,10 @@ def test_documentation_tables_match_the_committed_report():
     assert render(check=True) == [], 'run `python -m outage_forecast.run_report render` (or re-run the report)'
     report = json.loads(REPORT.read_text())
     assert report['code']['uncommitted_changes'] == [], 'the committed report must come from a clean checkout'
-    for doc in ('README.md', 'docs/RESULTS.md'):
-        assert '<!-- run-report:' in (PACKAGE_ROOT / doc).read_text()
+    blocks = [m['name'] for m in BLOCK.finditer((PACKAGE_ROOT / 'README.md').read_text())]
+    for name in ('benchmarks', 'bootstrap-summary', 'coverage-summary', 'package-score'):
+        assert blocks.count(name) == 1, f'README.md must hold one complete generated {name} block'
+    assert '<!-- run-report:' in (PACKAGE_ROOT / 'docs/RESULTS.md').read_text()
 
 
 # ---------------------------------------------------------------- analyses bound to the files they read (brief 4.7)

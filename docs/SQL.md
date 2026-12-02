@@ -131,5 +131,5 @@ groups.
 | `coverage.sql` | how much of the scope can be scored, and why not? | 2025: 84 % (A) and 86 % (B) of requests have truth. Rockingham is the exception, at only 25 % / 33 %, because its outage feed has long gaps. The other counties are at 98 % or more |
 | `data_freshness.sql` | how fresh was the history at forecast time? | Rockingham's feed lags (mean age 2 h for Task B, up to 23 h); the other counties are current at every issue |
 
-Persistence computed in SQL scores 38.82 (A) and 65.88 (B) on June–August 2025. This is the same baseline as in the
-README table.
+Persistence computed in SQL scores 38.82 (A) and 65.88 (B) on June–August 2025. This is the persistence baseline of the June–August
+package evaluation in [RESULTS.md](RESULTS.md).

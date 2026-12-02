@@ -1,4 +1,4 @@
-"""The challenge metric in numpy (the SQL version is sql/scoring/02_metrics.sql; tests check that they agree).
+"""The challenge metric in numpy (the SQL version is sql/scoring/03_metrics.sql; tests check that they agree).
 
     score = 100 * (0.75 * AUPRC_norm + 0.25 * (1 - MAE)) on the architecture risk scale, label = true risk >= 0.5.
 """

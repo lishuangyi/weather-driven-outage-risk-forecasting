@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Model diagrams of the README and docs: shared core, Task A, Task B.
+"""Diagrams of the README and docs: system overview, shared core, Task A, Task B, and the score dumbbell chart.
 
     python docs/diagrams/build_diagrams.py            # writes docs/diagrams/*.html
     python docs/diagrams/build_diagrams.py --png      # also renders docs/assets/diagram-*.png with headless Chrome
@@ -346,8 +346,54 @@ def system_overview() -> Figure:
     return f
 
 
+def scores() -> Figure:
+    """Dumbbell (type-bar.md): frozen ensemble vs persistence on the two 2025 windows, read from the run report."""
+    import json
+    report = json.loads((HERE.parent.parent / 'artifacts' / 'runs' / 'benchmark.json').read_text())['evaluations']
+    rows = [(task, key, role) for task in 'AB' for key, role in (('frozen_2025_jun_aug', 'Jun–Aug · selection window'),
+                                                                 ('frozen_2025_rest', 'other 9 months · retrospective'))]
+    f = Figure('diagram-scores', 'Challenge score on 2025: frozen ensemble vs persistence',
+               'For Task A and Task B, on June to August 2025 (the selection window) and on the other nine months of 2025 '
+               '(retrospective), the frozen ensemble scores above persistence on the 0 to 100 challenge score.', 1040, 520)
+    floor, ceil = 0, 100
+    xs = lambda v: round(200 + (v - floor) / (ceil - floor) * 760)  # noqa: E731
+    grid, ink25, ink55 = 'rgba(15,23,42,0.08)', 'rgba(15,23,42,0.25)', 'rgba(15,23,42,0.55)'
+    z = f.layers['zones']
+    for t in range(0, 101, 20):                                            # gridlines, axis at the floor
+        x = xs(t)
+        z.append(f'<line x1="{x}" y1="{40 if t == 0 else 56}" x2="{x}" y2="{420 if t == 0 else 408}" '
+                 f'stroke="{ink25 if t == 0 else grid}" stroke-width="{1 if t == 0 else 0.8}"/>')
+        f.text(x, 440, str(t), 9, MUTED, 400, MONO, 'middle', layer='zones')
+    f.text(580, 460, 'CHALLENGE SCORE, 0–100 (HIGHER IS BETTER)', 8, MUTED, 500, MONO, 'middle', '0.14em', 'zones')
+    f.text(1016, 60, 'GAIN', 8, MUTED, 500, MONO, 'end', '0.14em', 'zones')
+    for i, (task, key, role) in enumerate(rows):
+        y = 96 + 88 * i
+        e = report[key]['tasks'][task]
+        model, base = e['model']['score'], e['persistence']['score']
+        xm, xb = xs(model), xs(base)
+        z.append(f'<line x1="{min(xm, xb)}" y1="{y}" x2="{max(xm, xb)}" y2="{y}" stroke="{ink55}" stroke-width="1"/>')
+        n = f.layers['nodes']
+        n.append(f'<circle cx="{xb}" cy="{y}" r="6" fill="{PAPER}" stroke="{MUTED}" stroke-width="1.5"/>')
+        n.append(f'<circle cx="{xm}" cy="{y}" r="6" fill="#c2410c" stroke="{INK}" stroke-width="1"/>')
+        left, right = (base, model) if xb <= xm else (model, base)
+        f.text(min(xm, xb) - 12, y + 4, f'{left:.2f}', 10.5, MUTED, 400, MONO, 'end')
+        f.text(max(xm, xb) + 12, y + 4, f'{right:.2f}', 10.5, MUTED, 400, MONO, 'start')
+        f.text(188, y - 2, f'Task {task}', 11, INK, 600, SANS, 'end')
+        f.text(188, y + 12, role, 9, MUTED, 400, MONO, 'end')
+        f.text(1016, y + 4, f'{model - base:+.1f}', 10.5, '#c2410c', 600, MONO, 'end')
+    top = f.layers['top']
+    top.append('<line x1="24" y1="476" x2="1016" y2="476" stroke="rgba(15,23,42,0.12)" stroke-width="0.8"/>')
+    f.text(24, 500, 'LEGEND', 8, SOFT, 600, MONO, 'start', '0.16em', 'top')
+    top.append(f'<circle cx="104" cy="496" r="6" fill="{PAPER}" stroke="{MUTED}" stroke-width="1.5"/>')
+    f.text(116, 500, 'Persistence (latest observation held)', 10.5, MUTED, 500, SANS, 'start', layer='top')
+    top.append(f'<circle cx="356" cy="496" r="6" fill="#c2410c" stroke="{INK}" stroke-width="1"/>')
+    f.text(368, 500, 'Frozen ensemble v1.0.0', 10.5, INK, 500, SANS, 'start', layer='top')
+    f.text(1016, 500, 'Rows: task, then window. Source: artifacts/runs/benchmark.json', 9, SOFT, 400, MONO, 'end', layer='top')
+    return f
+
+
 FIGURES = {'system-overview': (system_overview, 'Architecture · whole repository'), 'shared-core': (shared_core, 'Model · both tasks'), 'task-a': (task_a, 'Model · Task A, 48 h hourly'),
-           'task-b': (task_b, 'Model · Task B, 6 h every 5 min')}
+           'task-b': (task_b, 'Model · Task B, 6 h every 5 min'), 'scores': (scores, 'Results · 2025, local scores')}
 
 
 def chrome_binary() -> str | None:

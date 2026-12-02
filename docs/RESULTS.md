@@ -196,7 +196,7 @@ window. The full results, including the bootstrap standard deviations, are in
 
 ## 10. Run report
 
-The tables between `run-report` markers in this file, the README, [TRAINING.md](TRAINING.md) and
+The generated blocks between `run-report` markers in this file, the README, [TRAINING.md](TRAINING.md) and
 [MODEL_CARD.md](MODEL_CARD.md) are written by `python -m outage_forecast.run_report render` from one versioned report,
 [`artifacts/runs/benchmark.json`](../artifacts/runs/benchmark.json). The evaluations are listed in
 [`configs/benchmark.json`](../configs/benchmark.json), and `make report` runs them again; it needs the inputs and

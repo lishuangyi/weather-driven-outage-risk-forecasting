@@ -1,14 +1,14 @@
 """Versioned run report: which code, artifacts, inputs and environment produced the published scores.
 
     python -m outage_forecast.run_report run                # score configs/benchmark.json -> artifacts/runs/benchmark.json
-    python -m outage_forecast.run_report render             # write the generated tables in README.md and docs/
+    python -m outage_forecast.run_report render             # write the generated blocks in README.md and docs/
     python -m outage_forecast.run_report render --check     # exit 1 when a table differs from the report (CI)
 
 `run` needs the inputs and prediction files named in the spec. It builds the DuckDB warehouse once per input, scores
 every evaluation (predictions file x window of UTC issue times) with sql/scoring, and records for each one the case
 counts, coverage and pooled metrics of the model and of persistence on the same cohort. It also records the git
 commit (and any uncommitted changes), the SHA-256 of every input file, prediction file and model file, the recipes
-and seeds, and the machine. `render` needs only the committed report: the benchmark tables in the documentation are
+and seeds, and the machine. `render` needs only the committed report: the benchmark tables and lists in the documentation are
 generated from it, between `<!-- run-report:NAME -->` and `<!-- /run-report:NAME -->` markers.
 """
 from __future__ import annotations
@@ -249,14 +249,20 @@ def _month(m: str) -> str:
     return MONTHS[int(m[5:7]) - 1]
 
 
+def _vs(e: dict, task: str) -> str:
+    return f"Task {task} **{_score(e, task)}** vs {_score(e, task, 'persistence')}"
+
+
 def table_benchmarks(r: dict, ctx: dict) -> str:
+    """README list: every scored window of both models, with the role of the window in development."""
     e = r['evaluations']
-    rows = ['| Model | Data window | Role of the window in development | Task A model / persistence | Task B model / persistence |',
-            '|---|---|---|---:|---:|',
-            '| Frozen ensemble | 2022–2024 | training | — | — |']
-    for key, model, mark in (('frozen_2025_jun_aug', 'Frozen ensemble', ''), ('frozen_2025_rest', 'Frozen ensemble', '¹'),
-                             ('reference_2024', 'Reference trainer²', ''), ('reference_2025_year', 'Reference trainer²', '')):
-        rows.append(f"| {model} | {e[key]['label']} | {e[key]['role'].replace('-', '–')}{mark} | {_pair(e[key])} |")
+    rows = []
+    for title, keys in (('**Frozen ensemble v1.0.0** (trained on 2022–2024)', ('frozen_2025_jun_aug', 'frozen_2025_rest')),
+                        ('**Reference trainer** (one XGBoost model per task, trained from scratch)',
+                         ('reference_2024', 'reference_2025_year'))):
+        rows.append(f'- {title}')
+        for key in keys:
+            rows.append(f"  - {e[key]['label']}, {e[key]['role'].replace('-', '–')}: {_vs(e[key], 'A')} · {_vs(e[key], 'B')}")
     return '\n'.join(rows)
 
 
@@ -343,10 +349,27 @@ def table_bootstrap(r: dict, ctx: dict) -> str:
 
 
 def table_bootstrap_summary(r: dict, ctx: dict) -> str:
-    rows = ['| | Score difference vs persistence, 95 % CI |', '|---|---|']
-    rows += [f"| {name}, Task {task} | {_ci(t['score_difference']['7-day blocks'], 1)} |"
-             for name, task, t in _bootstrap_rows(ctx)]
-    return '\n'.join(rows)
+    """README list: paired 95 % interval of the score gain over persistence (7-day blocks)."""
+    return '\n'.join(f"- {name}, Task {task}: {_ci(t['score_difference']['7-day blocks'], 1)}"
+                     for name, task, t in _bootstrap_rows(ctx))
+
+
+def table_coverage_summary(r: dict, ctx: dict) -> str:
+    """README sentence: share of the 2025 requests that have truth, overall and for the county with the most gaps."""
+    tasks = r['evaluations']['frozen_2025_year']['tasks']
+    share = lambda c: f"{c['scored'] / c['requested']:.1%}".replace('%', ' %')  # noqa: E731
+    low = min(COUNTIES, key=lambda f: tasks['A']['coverage']['counties'][f]['scored'] / tasks['A']['coverage']['counties'][f]['requested'])
+    return (f"Truth exists for {share(tasks['A']['coverage'])} (Task A) and {share(tasks['B']['coverage'])} (Task B) of the "
+            f"2025 requests. {COUNTIES[low]} is the exception at {share(tasks['A']['coverage']['counties'][low])} / "
+            f"{share(tasks['B']['coverage']['counties'][low])}, because its outage feed has long gaps.")
+
+
+def table_package_score(r: dict, ctx: dict) -> str:
+    """README sentence: the score of `make predict` on the June–August package, whose truth ends on 31 August."""
+    e = r['evaluations']['frozen_package']
+    return (f"Scored on this package alone, the forecasts reach {_vs(e, 'A')} and {_vs(e, 'B')} (persistence). "
+            'The June–August numbers above use the full-year inputs; the package truth ends on 31 August, so the '
+            'two can differ slightly.')
 
 
 def table_selection(r: dict, ctx: dict) -> str:
@@ -451,7 +474,8 @@ def table_alerts_by_county(r: dict, ctx: dict) -> str:
 
 TABLES = {'benchmarks': table_benchmarks, 'headline': table_headline, 'reference': table_reference,
           'model-card': table_model_card, 'coverage': table_coverage, 'bootstrap': table_bootstrap,
-          'bootstrap-summary': table_bootstrap_summary, 'selection': table_selection,
+          'bootstrap-summary': table_bootstrap_summary, 'coverage-summary': table_coverage_summary,
+          'package-score': table_package_score, 'selection': table_selection,
           'calibration': table_calibration, 'reliability': table_reliability, 'alerts': table_alerts,
           'alerts-by-county': table_alerts_by_county}
 BLOCK = re.compile(r'(<!-- run-report:(?P<name>[\w-]+) -->\n)(?P<body>.*?)(<!-- /run-report:(?P=name) -->)', re.S)
@@ -500,7 +524,7 @@ def main(argv=None) -> int:
     r = sub.add_parser('run', help='score the evaluations of the spec and write the report')
     r.add_argument('--spec', type=Path, default=SPEC)
     r.add_argument('--out', type=Path, default=REPORT)
-    d = sub.add_parser('render', help='write the generated tables of the documentation from the report')
+    d = sub.add_parser('render', help='write the generated blocks (tables and lists) of the documentation from the report')
     d.add_argument('--report', type=Path, default=REPORT)
     d.add_argument('--check', action='store_true', help='only compare; exit 1 when a table is out of date')
     a = p.parse_args(argv)
