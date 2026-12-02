@@ -42,9 +42,9 @@ KIND = {
     'out':     (INK, '#f1f5f9', '#334155', 'Blend and output'),
     # system overview: one colour per component
     'pipe':    ('#475569', '#f8fafc', '#94a3b8', 'Pipeline'),
-    'infer':   ('#6d28d9', '#f5f3ff', '#8b5cf6', 'Frozen ensemble'),
+    'infer':   ('#6d28d9', '#f5f3ff', '#8b5cf6', 'Ensemble'),
     'sql':     ('#1d4ed8', '#eff6ff', '#3b82f6', 'Warehouse'),
-    'train':   ('#c2410c', '#fff7ed', '#f97316', 'Trainer'),
+    'train':   ('#c2410c', '#fff7ed', '#f97316', 'Baseline'),
     'eval':    (INK, '#f1f5f9', '#334155', 'Evaluation'),
 }
 
@@ -313,7 +313,7 @@ def task_b() -> Figure:
 def system_overview() -> Figure:
     f = Figure('diagram-system-overview', 'System overview',
                'Public outage, weather and radar archives are turned into county input tables with availability times; '
-               'the frozen ensemble and the DuckDB warehouse read them, the warehouse also feeds the reference trainer, '
+               'the ensemble and the DuckDB warehouse read them, the warehouse also feeds the XGBoost baseline trainer, '
                'and both prediction paths are scored against the same truth and a persistence baseline.', 960, 452)
     # arrows
     f.path([(168, 64), (184, 64), (184, 112), (200, 112)], 'outage')
@@ -337,9 +337,9 @@ def system_overview() -> Figure:
     f.node(24, 168, 144, 48, 'radar', 'MRMS radar', ['NOAA · 10 min'])
     f.node(200, 92, 136, 72, 'pipe', 'Data pipeline', ['download, decode', 'county polygons'], name_size=12.5)
     f.node(368, 92, 136, 72, 'pipe', 'Input tables', ['Parquet, 5 tables', 'with availability'], name_size=12.5)
-    f.node(552, 24, 168, 80, 'infer', 'Inference', ['frozen GRU + XGBoost', 'infer.py'], tag='ENSEMBLE')
+    f.node(552, 24, 168, 80, 'infer', 'Inference', ['GRU + XGBoost', 'infer.py'], tag='ENSEMBLE')
     f.node(552, 160, 168, 80, 'sql', 'Warehouse', ['bronze → silver → gold', 'sql/'], tag='DUCKDB')
-    f.node(552, 300, 168, 72, 'train', 'Reference trainer', ['XGBoost, 2022–2024', 'reference.py'], tag='TRAIN')
+    f.node(552, 300, 168, 72, 'train', 'XGBoost baseline', ['trained on 2022–2024', 'make train'], tag='TRAIN')
     f.node(768, 160, 168, 80, 'eval', 'Evaluation', ['challenge score', 'vs persistence'], tag='SQL SCORING')
     f.note(24, 400, 'Every row keeps its availability time; features at issue time T only read rows available by T.', 11)
     f.legend(408)
@@ -352,9 +352,9 @@ def scores() -> Figure:
     report = json.loads((HERE.parent.parent / 'artifacts' / 'runs' / 'benchmark.json').read_text())['evaluations']
     rows = [(task, key, role) for task in 'AB' for key, role in (('frozen_2025_jun_aug', 'Jun–Aug · selection window'),
                                                                  ('frozen_2025_rest', 'other 9 months · retrospective'))]
-    f = Figure('diagram-scores', 'Challenge score on 2025: frozen ensemble vs persistence',
+    f = Figure('diagram-scores', 'Challenge score on 2025: ensemble vs persistence',
                'For Task A and Task B, on June to August 2025 (the selection window) and on the other nine months of 2025 '
-               '(retrospective), the frozen ensemble scores above persistence on the 0 to 100 challenge score.', 1040, 520)
+               '(retrospective), the ensemble scores above persistence on the 0 to 100 challenge score.', 1040, 520)
     floor, ceil = 0, 100
     xs = lambda v: round(200 + (v - floor) / (ceil - floor) * 760)  # noqa: E731
     grid, ink25, ink55 = 'rgba(15,23,42,0.08)', 'rgba(15,23,42,0.25)', 'rgba(15,23,42,0.55)'
@@ -387,7 +387,7 @@ def scores() -> Figure:
     top.append(f'<circle cx="104" cy="496" r="6" fill="{PAPER}" stroke="{MUTED}" stroke-width="1.5"/>')
     f.text(116, 500, 'Persistence (latest observation held)', 10.5, MUTED, 500, SANS, 'start', layer='top')
     top.append(f'<circle cx="356" cy="496" r="6" fill="#c2410c" stroke="{INK}" stroke-width="1"/>')
-    f.text(368, 500, 'Frozen ensemble v1.0.0', 10.5, INK, 500, SANS, 'start', layer='top')
+    f.text(368, 500, 'Ensemble (GRU + XGBoost)', 10.5, INK, 500, SANS, 'start', layer='top')
     f.text(1016, 500, 'Rows: task, then window. Source: artifacts/runs/benchmark.json', 9, SOFT, 400, MONO, 'end', layer='top')
     return f
 

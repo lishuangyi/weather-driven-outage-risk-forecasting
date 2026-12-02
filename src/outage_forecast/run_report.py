@@ -257,8 +257,8 @@ def table_benchmarks(r: dict, ctx: dict) -> str:
     """README list: every scored window of both models, with the role of the window in development."""
     e = r['evaluations']
     rows = []
-    for title, keys in (('**Frozen ensemble v1.0.0** (trained on 2022–2024)', ('frozen_2025_jun_aug', 'frozen_2025_rest')),
-                        ('**Reference trainer** (one XGBoost model per task, trained from scratch)',
+    for title, keys in (('**Ensemble** (GRU + XGBoost, trained on 2022–2024)', ('frozen_2025_jun_aug', 'frozen_2025_rest')),
+                        ('**XGBoost baseline** (one model per task, trained from scratch)',
                          ('reference_2024', 'reference_2025_year'))):
         rows.append(f'- {title}')
         for key in keys:
@@ -350,7 +350,8 @@ def table_bootstrap(r: dict, ctx: dict) -> str:
 
 def table_bootstrap_summary(r: dict, ctx: dict) -> str:
     """README list: paired 95 % interval of the score gain over persistence (7-day blocks)."""
-    return '\n'.join(f"- {name}, Task {task}: {_ci(t['score_difference']['7-day blocks'], 1)}"
+    public = {'Frozen ensemble': 'Ensemble', 'Reference model': 'XGBoost baseline'}
+    return '\n'.join(f"- {public[name]}, Task {task}: {_ci(t['score_difference']['7-day blocks'], 1)}"
                      for name, task, t in _bootstrap_rows(ctx))
 
 
@@ -368,8 +369,8 @@ def table_package_score(r: dict, ctx: dict) -> str:
     """README sentence: the score of `make predict` on the June–August package, whose truth ends on 31 August."""
     e = r['evaluations']['frozen_package']
     return (f"Scored on this package alone, the forecasts reach {_vs(e, 'A')} and {_vs(e, 'B')} (persistence). "
-            'The June–August numbers above use the full-year inputs; the package truth ends on 31 August, so the '
-            'two can differ slightly.')
+            'The June–August numbers in [Results](#results) use the full-year inputs; the package truth ends on '
+            '31 August, so the two can differ slightly.')
 
 
 def table_selection(r: dict, ctx: dict) -> str:

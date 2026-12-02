@@ -11,118 +11,19 @@ AI data-center power architectures (ARC01–ARC04). All inputs are public: EAGLE
 forecasts and NOAA MRMS radar.
 
 The software release is **v1.3.1**: it runs with uv, the code is modular, and the CPU and CUDA setups are pinned.
-Default inference uses the **frozen v1.0.0 model weights**. The model years are fixed:
+Inference uses the published model weights, which `make models` downloads. The data years have fixed roles:
 
 - 2022–2024: training;
 - 2025: selection and retrospective evaluation;
 - 2026: a sealed blind-test window that has not been read.
 
-## Results
-
-![Challenge score on 2025, frozen ensemble vs persistence: Task A 54.45 vs 38.69 (June–August) and 55.00 vs 46.92 (other 9 months); Task B 75.13 vs 65.88 and 72.75 vs 66.59](docs/assets/diagram-scores.png)
-
-These are local scores computed with the challenge formula described [below](#how-the-score-is-computed). The
-challenge organisers have not certified them. Each score sits next to persistence, which holds the latest
-observation, on the same requests. Each window's role in development is named, because a window used for selection
-is not a test.
-
-<!-- run-report:benchmarks -->
-- **Frozen ensemble v1.0.0** (trained on 2022–2024)
-  - 2025-06-01 to 2025-08-31, member and weight selection: Task A **54.45** vs 38.69 · Task B **75.13** vs 65.88
-  - the other 9 months of 2025, retrospective; January–May informed one fallback decision: Task A **55.00** vs 46.92 · Task B **72.75** vs 66.59
-- **Reference trainer** (one XGBoost model per task, trained from scratch)
-  - 2024, chronological test (fit 2022–2023, selection on 2023): Task A **55.01** vs 49.75 · Task B **72.54** vs 69.56
-  - all of 2025, retrospective (fit 2022–2024): Task A **44.30** vs 43.92 · Task B **68.87** vs 66.33
-<!-- /run-report:benchmarks -->
-
-January–May 2025 informed one decision: a fallback-routing change was rejected because of its January–May score.
-
-**How sure are the gains?** The test is a paired bootstrap over blocks of 7 issue days on all of 2025, fixed in code
-before it was run. It gives the score gain over persistence with its 95 % interval:
-
-<!-- run-report:bootstrap-summary -->
-- Frozen ensemble, Task A: +11.0 [+5.6, +16.1]
-- Frozen ensemble, Task B: +7.1 [+5.2, +9.0]
-- Reference model, Task A: +0.4 [−3.4, +3.9]
-- Reference model, Task B: +2.5 [+1.8, +3.5]
-<!-- /run-report:bootstrap-summary -->
-
-The reference model's Task A interval includes zero, so it cannot be told apart from persistence. On Task A it loses
-to persistence in January–February 2025, during the multi-day Los Angeles wildfire outages. Event-state features for such events are
-the first planned experiment ([ROADMAP](docs/ROADMAP.md)).
-
-<!-- run-report:coverage-summary -->
-Truth exists for 83.9 % (Task A) and 86.1 % (Task B) of the 2025 requests. Rockingham, NH is the exception at 24.8 % / 33.4 %, because its outage feed has long gaps.
-<!-- /run-report:coverage-summary -->
-
-The windows are defined by UTC issue time. Every number in this section comes from a versioned run report,
-[artifacts/runs/benchmark.json](artifacts/runs/benchmark.json), and from the bootstrap files it links. The report
-records the commit and the SHA-256 of every input, model and prediction file. The text blocks are generated from it,
-and a test fails when they disagree. The chart reads the same score fields
-(`python docs/diagrams/build_diagrams.py --png`).
-[docs/RESULTS.md](docs/RESULTS.md) has the full breakdowns:
-
-- by lead, county, architecture and month;
-- robustness to missing or delayed inputs;
-- calibration, event probability and an alert replay;
-- an example storm.
-
-## How the score is computed
-
-Let $`u_c(t)`$ be the outage share of county $`c`$ at time $`t`$: customers out divided by customers served, using
-final record revisions.
-
-**Truth.**
-
-- **Task A:** the mean of the four quarter-hour observations that end at the target time $`t`$. Each of the four
-  must be present and lie in [0, 1]:
-
-  ```math
-  x_c(t) = \tfrac14 \sum_{j=0}^{3} u_c(t - 15j\ \text{min})
-  ```
-
-- **Task B:** the record at $`t`$ itself when there is one; a blank record stays missing. Otherwise it is the
-  observation at the quarter hour at or before $`t`$, i.e. at $`15\,\text{min} \cdot \lfloor t / 15\,\text{min} \rfloor`$.
-
-**Risk of an architecture.** A logistic curve with $`k = 4000`$ maps a share $`x`$ to a risk for architecture
-$`a`$:
-
-```math
-r_a(x) = \frac{1}{1 + e^{-k\,(x - x_{0,a})}}
-```
-
-The thresholds $`x_{0,a}`$ are 0.001 (ARC01), 0.00117 (ARC02), 0.00143 (ARC03) and 0.0016 (ARC04). The
-implementation clips the exponent to ±700.
-
-For request $`i`$, the true risk is $`r_i = r_{a_i}(x_i)`$ and the forecast risk is $`\hat r_i = r_{a_i}(\hat x_i)`$.
-The request is an event when $`y_i = \mathbf 1[r_i \ge 0.5]`$.
-
-**Score.** Sort the distinct forecast risks $`q_1 > q_2 > \dots`$. At each threshold $`q_j`$, all requests with
-$`\hat r_i \ge q_j`$ are flagged; tied risks form one threshold, as in scikit-learn. $`P_j`$ is the precision of the
-flagged set and $`R_j`$ its recall, with $`R_0 = 0`$. Then:
-
-```math
-\begin{aligned}
-\pi &= \frac1N \sum_i y_i \\
-\mathrm{AP} &= \sum_j (R_j - R_{j-1})\,P_j \\
-\mathrm{AUPRC}_{\text{norm}} &= \operatorname{clip}\!\left(\frac{\mathrm{AP} - \pi}{1 - \pi},\, 0,\, 1\right) \\
-\mathrm{MAE} &= \frac1N \sum_i \lvert \hat r_i - r_i \rvert \\
-\text{Score} &= 100\,\bigl[\,0.75\ \mathrm{AUPRC}_{\text{norm}} + 0.25\,(1 - \mathrm{MAE})\,\bigr]
-\end{aligned}
-```
-
-**Cohort.** Each task is scored once per window. The score pools every county, architecture, issue time and lead
-whose truth exists and lies in [0, 1], and the model and persistence are scored on the same rows. If the cohort holds
-only one class, AP and the normalised AUPRC are set to 0. The score is implemented twice: in numpy
-(`src/outage_forecast/metrics.py`) and in SQL (`sql/scoring/`). Tests check the two against each other and against
-scikit-learn.
-
-**Persistence** holds the latest usable quarter-hour outage share, observed and published by the issue time, at
-every lead. It uses 0 when there is no history.
+**Contents:** [How it works](#how-the-forecaster-works) · [Install](#install) · [Project layout](#project-layout) ·
+[Use](#use) · [Results](#results) · [Scoring](#how-the-score-is-computed) ·
+[Reproducibility](#reproducibility-and-tests) · [Limitations](#limitations) · [Data and licence](#data-sources-and-licence)
 
 ## How the forecaster works
 
-![System overview: public archives, data pipeline, input tables, inference, DuckDB warehouse, reference trainer, evaluation](docs/assets/diagram-system-overview.png)
+![System overview: public archives, data pipeline, input tables, inference, DuckDB warehouse, XGBoost baseline, evaluation](docs/assets/diagram-system-overview.png)
 
 Every feature at issue time T reads only rows that were available by T. The ensemble has two families of models:
 
@@ -132,8 +33,10 @@ Every feature at issue time T reads only rows that were available by T. The ense
 On the main route, the member predictions are blended with fixed weights:
 
 ```math
-\hat x_A = \operatorname{clip}\bigl(0.4\ \text{GRU} + 0.4\ \text{tree} + 0.2\ \text{Q95 tail},\ 0,\ 1\bigr), \qquad
-\hat x_B = \operatorname{clip}\bigl(0.5\ \text{tree} + 0.5\ \text{GRU},\ 0,\ 1\bigr)
+\begin{aligned}
+\hat x_A &= \mathrm{clip}\left( 0.4\, \text{GRU} + 0.4\, \text{tree} + 0.2\, \text{Q95 tail},\ 0,\ 1 \right) \\
+\hat x_B &= \mathrm{clip}\left( 0.5\, \text{tree} + 0.5\, \text{GRU},\ 0,\ 1 \right)
+\end{aligned}
 ```
 
 Missing inputs change the route ([MISSING_INPUTS](docs/MISSING_INPUTS.md)):
@@ -149,7 +52,7 @@ The ensemble predicts Task B on 15-minute leads:
 - the +5 and +10 min leads use the persistence observation, or the +15 min forecast when there is none. These two
   leads count in the pooled score.
 
-The SQL reference model instead predicts every requested lead directly.
+The XGBoost baseline (see [Results](#results)) instead predicts every requested lead directly.
 
 [MODEL](docs/MODEL.md) describes every member, and [ARCHITECTURE](docs/ARCHITECTURE.md) maps the code.
 
@@ -159,11 +62,14 @@ You need Linux or WSL2, `git`, `make`, `curl` and [uv](https://docs.astral.sh/uv
 it.
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh        # uv, once per machine; then open a new shell
+# 1. uv, once per machine; then open a new shell
+curl -LsSf https://astral.sh/uv/install.sh | sh
 uv --version
+
+# 2. the code and a CPU environment in .venv (requirements/cpu.txt + editable install)
 git clone https://github.com/lishuangyi/weather-driven-outage-risk-forecasting.git
 cd weather-driven-outage-risk-forecasting
-make setup                                              # CPU: .venv from requirements/cpu.txt + editable install
+make setup
 ```
 
 Other setups:
@@ -179,24 +85,55 @@ Other setups:
 The make targets run without activating the environment. To call `python` yourself, run
 `source .venv/bin/activate` first.
 
-## Use
-
-### Forecast the 2025 summer in five commands
+### Run the 2025 summer forecast
 
 ```bash
-make models data      # frozen models (39 MB) + June–August 2025 inputs (75 MB), checked against their SHA-256
-make predict          # out/predictions.csv: 618,240 forecasts, about 1 min on CPU
-make warehouse        # out/warehouse.duckdb: features, labels, quality checks and scores of that file
-make test             # test suite on the 2-day fixture in tests/fixtures
-make demo             # one-week demo with a summary page, out/demo/summary.html (docs/DEMO.md)
+make models data   # model weights (39 MB) + June–August 2025 inputs (75 MB)
+make predict       # out/predictions.csv: 618,240 forecasts, about 1 min on CPU
+make warehouse     # out/warehouse.duckdb: features, labels, checks, scores
+make test          # test suite on the 2-day fixture in tests/fixtures
+make demo          # one-week demo: out/demo/summary.html (docs/DEMO.md)
 ```
 
 Release assets are downloaded over HTTPS, or with the GitHub CLI when it is installed. Each file is checked against
-the SHA-256 recorded in `artifacts/release_v*.json`.
+the SHA-256 recorded in `artifacts/release_v*.json`. [Use](#use) shows how to forecast your own inputs.
 
 <!-- run-report:package-score -->
-Scored on this package alone, the forecasts reach Task A **54.52** vs 38.82 and Task B **75.13** vs 65.88 (persistence). The June–August numbers above use the full-year inputs; the package truth ends on 31 August, so the two can differ slightly.
+Scored on this package alone, the forecasts reach Task A **54.52** vs 38.82 and Task B **75.13** vs 65.88 (persistence). The June–August numbers in [Results](#results) use the full-year inputs; the package truth ends on 31 August, so the two can differ slightly.
 <!-- /run-report:package-score -->
+
+## Project layout
+
+```
+infer.py                  command-line entry point: an input directory in, the seven-column forecast CSV out
+Makefile                  setup, download, predict, refit, train, report, test: every workflow in one place
+src/outage_forecast/
+  inputs.py               reads and validates the five input tables
+  features/               point-in-time features: outage history, calendar, weather, radar
+  tasks/                  Task A and Task B: members, fixed blend weights, fallback routes
+  models/                 model backend: loads boosters and GRU networks once and evaluates them
+  output.py               forecasts → one row per request, architecture risk, CSV
+  pipeline.py             forecast(): inputs → features → tasks → output
+  diagnostics.py          route of every row, input coverage, member outputs
+  training/ensemble/      retrains the ensemble from public data (make refit)
+  training/reference.py   XGBoost baseline on the SQL training table (make train)
+  warehouse.py            builds and queries the DuckDB warehouse in sql/
+  metrics.py              challenge score; evaluation.py, calibration.py, alerts.py: bootstrap and analyses
+  run_report.py           versioned run report and the generated results in the docs
+sql/                      DuckDB: bronze → silver → gold features and labels, scoring, events, analysis queries
+configs/                  runtime configurations (members, weights, fallbacks, model SHA-256), benchmark spec, protocol
+artifacts/                release manifests, run report, bootstrap and analysis results, retraining records
+models/                   downloaded or locally fitted model files (not in git)
+data/                     downloaded or rebuilt input tables (not in git)
+requirements/             pinned dependency closures: cpu, cuda, dev, data, notebook
+data_pipeline/            builds input tables from EAGLE-I, HRRR, MRMS and Census county polygons
+scripts/                  asset download, retraining driver, figures, fixture and release builders
+demo/, notebooks/         one-week demo with a summary page; notebook front end
+tests/                    pytest suite and the 2-day fixture
+docs/                     model, data, SQL, training, results, reproduction, model card; diagrams/ (figure generator)
+```
+
+## Use
 
 ### Forecast your own inputs
 
@@ -230,7 +167,7 @@ A,ARC01,06037,2025-06-01T00:00:00Z,2025-06-01T01:00:00Z,0.00035717120044864714,0
 ```
 
 With a CUDA setup it runs on the GPU when one is available, and `--device cpu` or `--device cuda` forces the device.
-`--config configs/inference_refit_v1.json` selects the re-fit models. Get them first, either with
+`--config configs/inference_refit_v1.json` selects the retrained ensemble. Get its weights first, either with
 `python scripts/download_artifacts.py refit-models` or by running `make refit`.
 
 ### From Python
@@ -258,7 +195,7 @@ replaced ([ARCHITECTURE](docs/ARCHITECTURE.md)).
 
 ### Train and evaluate
 
-- **Re-fit the v1 ensemble (GPU, about 1.5 h):**
+- **Retrain the ensemble (GPU, about 1.5 h):**
 
   ```bash
   python scripts/download_artifacts.py training training-40c
@@ -267,9 +204,9 @@ replaced ([ARCHITECTURE](docs/ARCHITECTURE.md)).
 
   It rebuilds all 14 members from the public 2022–2024 inputs with the recorded recipes. It then writes
   `configs/inference_refit_v1.json`. Cold runs from a fresh clone reproduced every model file byte for byte on the
-  tested machine. The re-fit weights differ from the frozen ones, because the weather inputs used at training time
+  tested machine. The retrained weights differ from the published ones, because the weather inputs used at training time
   were not recovered ([REPRODUCTION](docs/REPRODUCTION.md)).
-- **Train the reference model from scratch (about 3 min on GPU):**
+- **Train the XGBoost baseline from scratch (about 3 min on GPU):**
 
   ```bash
   python scripts/download_artifacts.py training full-2025
@@ -312,36 +249,107 @@ replaced ([ARCHITECTURE](docs/ARCHITECTURE.md)).
   A separate `--out` keeps the downloaded inputs intact. [data_pipeline/README.md](data_pipeline/README.md) and
   [DATA](docs/DATA.md) have the details.
 
-## Project layout
+## Results
 
+![Challenge score on 2025, ensemble vs persistence: Task A 54.45 vs 38.69 (June–August) and 55.00 vs 46.92 (other 9 months); Task B 75.13 vs 65.88 and 72.75 vs 66.59](docs/assets/diagram-scores.png)
+
+These are local scores computed with the challenge formula described [below](#how-the-score-is-computed). The
+challenge organisers have not certified them. Each score sits next to persistence, which holds the latest
+observation, on the same requests. Each window's role in development is named, because a window used for selection
+is not a test.
+
+<!-- run-report:benchmarks -->
+- **Ensemble** (GRU + XGBoost, trained on 2022–2024)
+  - 2025-06-01 to 2025-08-31, member and weight selection: Task A **54.45** vs 38.69 · Task B **75.13** vs 65.88
+  - the other 9 months of 2025, retrospective; January–May informed one fallback decision: Task A **55.00** vs 46.92 · Task B **72.75** vs 66.59
+- **XGBoost baseline** (one model per task, trained from scratch)
+  - 2024, chronological test (fit 2022–2023, selection on 2023): Task A **55.01** vs 49.75 · Task B **72.54** vs 69.56
+  - all of 2025, retrospective (fit 2022–2024): Task A **44.30** vs 43.92 · Task B **68.87** vs 66.33
+<!-- /run-report:benchmarks -->
+
+January–May 2025 informed one decision: a fallback-routing change was rejected because of its January–May score.
+
+**How sure are the gains?** The test is a paired bootstrap over blocks of 7 issue days on all of 2025, fixed in code
+before it was run. It gives the score gain over persistence with its 95 % interval:
+
+<!-- run-report:bootstrap-summary -->
+- Ensemble, Task A: +11.0 [+5.6, +16.1]
+- Ensemble, Task B: +7.1 [+5.2, +9.0]
+- XGBoost baseline, Task A: +0.4 [−3.4, +3.9]
+- XGBoost baseline, Task B: +2.5 [+1.8, +3.5]
+<!-- /run-report:bootstrap-summary -->
+
+The XGBoost baseline's Task A interval includes zero, so it cannot be told apart from persistence. On Task A it loses
+to persistence in January–February 2025, during the multi-day Los Angeles wildfire outages. Event-state features for such events are
+the first planned experiment ([ROADMAP](docs/ROADMAP.md)).
+
+<!-- run-report:coverage-summary -->
+Truth exists for 83.9 % (Task A) and 86.1 % (Task B) of the 2025 requests. Rockingham, NH is the exception at 24.8 % / 33.4 %, because its outage feed has long gaps.
+<!-- /run-report:coverage-summary -->
+
+The windows are defined by UTC issue time. Every number in this section comes from a versioned run report,
+[artifacts/runs/benchmark.json](artifacts/runs/benchmark.json), and from the bootstrap files it links. The report
+records the commit and the SHA-256 of every input, model and prediction file. The text blocks are generated from it,
+and a test fails when they disagree. The chart reads the same score fields
+(`python docs/diagrams/build_diagrams.py --png`).
+[docs/RESULTS.md](docs/RESULTS.md) has the full breakdowns:
+
+- by lead, county, architecture and month;
+- robustness to missing or delayed inputs;
+- calibration, event probability and an alert replay;
+- an example storm.
+
+## How the score is computed
+
+Let $`u_c(t)`$ be the outage share of county $`c`$ at time $`t`$: customers out divided by customers served, using
+final record revisions.
+
+**Truth.**
+
+- **Task A:** the mean of the four quarter-hour observations that end at the target time $`t`$ (formula below).
+  Each of the four must be present and lie in [0, 1].
+- **Task B:** the record at $`t`$ itself when there is one; a blank record stays missing. Otherwise it is the
+  observation at the quarter hour at or before $`t`$, i.e. at $`15\,\text{min} \cdot \lfloor t / 15\,\text{min} \rfloor`$.
+
+```math
+x_c(t) = \frac{1}{4} \sum_{j=0}^{3} u_c(t - 15j\ \text{min}) \qquad \text{(Task A)}
 ```
-infer.py                  command-line entry point: an input directory in, the seven-column forecast CSV out
-Makefile                  setup, download, predict, refit, train, report, test: every workflow in one place
-src/outage_forecast/
-  inputs.py               reads and validates the five input tables
-  features/               point-in-time features: outage history, calendar, weather, radar
-  tasks/                  Task A and Task B: members, fixed blend weights, fallback routes
-  models/                 model backend: loads boosters and GRU networks once and evaluates them
-  output.py               forecasts → one row per request, architecture risk, CSV
-  pipeline.py             forecast(): inputs → features → tasks → output
-  diagnostics.py          route of every row, input coverage, member outputs
-  training/ensemble/      re-fit of the v1 ensemble (make refit)
-  training/reference.py   reference trainer on the SQL training table (make train)
-  warehouse.py            builds and queries the DuckDB warehouse in sql/
-  metrics.py              challenge score; evaluation.py, calibration.py, alerts.py: bootstrap and analyses
-  run_report.py           versioned run report and the generated results in the docs
-sql/                      DuckDB: bronze → silver → gold features and labels, scoring, events, analysis queries
-configs/                  runtime configurations (members, weights, fallbacks, model SHA-256), benchmark spec, protocol
-artifacts/                release manifests, run report, bootstrap and analysis results, re-fit records
-models/                   downloaded or locally fitted model files (not in git)
-data/                     downloaded or rebuilt input tables (not in git)
-requirements/             pinned dependency closures: cpu, cuda, dev, data, notebook
-data_pipeline/            builds input tables from EAGLE-I, HRRR, MRMS and Census county polygons
-scripts/                  asset download, re-fit driver, figures, fixture and release builders
-demo/, notebooks/         one-week demo with a summary page; notebook front end
-tests/                    pytest suite and the 2-day fixture
-docs/                     model, data, SQL, training, results, reproduction, model card; diagrams/ (figure generator)
+
+**Risk of an architecture.** A logistic curve with $`k = 4000`$ maps a share $`x`$ to a risk for architecture
+$`a`$:
+
+```math
+r_a(x) = \frac{1}{1 + e^{-k\,(x - x_{0,a})}}
 ```
+
+The thresholds $`x_{0,a}`$ are 0.001 (ARC01), 0.00117 (ARC02), 0.00143 (ARC03) and 0.0016 (ARC04). The
+implementation clips the exponent to ±700.
+
+For request $`i`$, the true risk is $`r_i = r_{a_i}(x_i)`$ and the forecast risk is $`\hat r_i = r_{a_i}(\hat x_i)`$.
+The request is an event when $`y_i = \mathbf{1}[r_i \ge 0.5]`$.
+
+**Score.** Sort the distinct forecast risks $`q_1 > q_2 > \dots`$. At each threshold $`q_j`$, all requests with
+$`\hat r_i \ge q_j`$ are flagged; tied risks form one threshold, as in scikit-learn. $`P_j`$ is the precision of the
+flagged set and $`R_j`$ its recall, with $`R_0 = 0`$. Then:
+
+```math
+\begin{aligned}
+\pi &= \frac1N \sum_i y_i \\
+\mathrm{AP} &= \sum_j (R_j - R_{j-1})\,P_j \\
+\mathrm{AUPRC}_{\text{norm}} &= \mathrm{clip}\left(\frac{\mathrm{AP} - \pi}{1 - \pi},\, 0,\, 1\right) \\
+\mathrm{MAE} &= \frac1N \sum_i | \hat r_i - r_i | \\
+\text{Score} &= 100 \left[ 0.75\, \mathrm{AUPRC}_{\text{norm}} + 0.25\, (1 - \mathrm{MAE}) \right]
+\end{aligned}
+```
+
+**Cohort.** Each task is scored once per window. The score pools every county, architecture, issue time and lead
+whose truth exists and lies in [0, 1], and the model and persistence are scored on the same rows. If the cohort holds
+only one class, AP and the normalised AUPRC are set to 0. The score is implemented twice: in numpy
+(`src/outage_forecast/metrics.py`) and in SQL (`sql/scoring/`). Tests check the two against each other and against
+scikit-learn.
+
+**Persistence** holds the latest usable quarter-hour outage share, observed and published by the issue time, at
+every lead. It uses 0 when there is no history.
 
 ## Reproducibility and tests
 
@@ -356,18 +364,19 @@ docs/                     model, data, SQL, training, results, reproduction, mod
 - **Two implementations of the data layer.** The DuckDB warehouse rebuilds the outage-history features, the labels
   and the score in SQL. Parity tests match it against the Python code.
 - **CI runs on every push to `main` and on every pull request.** It sets up with uv and runs `ruff` and the SQL smoke
-  test. It downloads the frozen models and runs `pytest` on the fixture. CI skips full-window parity, because it needs the
-  summer inputs and predictions. Full reference training is the separate `make train` workflow.
+  test. It downloads the model weights and runs `pytest` on the fixture. CI skips full-window parity, because it needs the
+  summer inputs and predictions. Full baseline training is the separate `make train` workflow.
 
 ## Limitations
 
 - **Replay assumptions.** The archives do not record publication times, so availability times are assumed. With
   outage records 3 min late and weather runs 4 h late, the June–August 2025 package scores fall from 54.52 / 75.13 to
   49.77 / 72.97 ([DATA](docs/DATA.md)).
-- **Scope.** The scope is five counties, one replay year for the frozen ensemble and a fixed issue grid. Task B models the 15-minute
+- **Scope.** The scope is five counties, one replay year for the ensemble and a fixed issue grid. Task B models the 15-minute
   series and does not resolve 5-minute dynamics.
-- **Training of the frozen weights.** The frozen v1.0.0 weights came from experiment code that is not included.
-  `make refit` rebuilds the same ensemble from recorded recipes, but its weights are not identical to the frozen ones.
+- **Training of the published weights.** The published weights came from experiment code that is not included.
+  `make refit` retrains the same ensemble from recorded recipes, but its weights are not identical to the published
+  ones ([REPRODUCTION](docs/REPRODUCTION.md)).
 
 ## Data sources and licence
 

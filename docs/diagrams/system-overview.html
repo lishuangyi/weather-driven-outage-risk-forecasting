@@ -23,7 +23,7 @@ svg { width: 100%; min-width: 960px; display: block; }
 <div class="diagram-container">
 <svg viewBox="0 0 960 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-system-overview-title diagram-system-overview-desc">
 <title id="diagram-system-overview-title">System overview</title>
-<desc id="diagram-system-overview-desc">Public outage, weather and radar archives are turned into county input tables with availability times; the frozen ensemble and the DuckDB warehouse read them, the warehouse also feeds the reference trainer, and both prediction paths are scored against the same truth and a persistence baseline.</desc>
+<desc id="diagram-system-overview-desc">Public outage, weather and radar archives are turned into county input tables with availability times; the ensemble and the DuckDB warehouse read them, the warehouse also feeds the XGBoost baseline trainer, and both prediction paths are scored against the same truth and a persistence baseline.</desc>
 <defs><marker id="diagram-system-overview-arrow-outage" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4338ca"/></marker><marker id="diagram-system-overview-arrow-weather" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0e7490"/></marker><marker id="diagram-system-overview-arrow-radar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#047857"/></marker><marker id="diagram-system-overview-arrow-base" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker><marker id="diagram-system-overview-arrow-nn" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6d28d9"/></marker><marker id="diagram-system-overview-arrow-tree" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c2410c"/></marker><marker id="diagram-system-overview-arrow-tail" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#be123c"/></marker><marker id="diagram-system-overview-arrow-out" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f172a"/></marker><marker id="diagram-system-overview-arrow-pipe" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#475569"/></marker><marker id="diagram-system-overview-arrow-infer" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6d28d9"/></marker><marker id="diagram-system-overview-arrow-sql" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1d4ed8"/></marker><marker id="diagram-system-overview-arrow-train" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#c2410c"/></marker><marker id="diagram-system-overview-arrow-eval" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f172a"/></marker></defs>
 <rect width="100%" height="100%" fill="#ffffff"/>
 <path d="M 168,64 L 176,64 Q 184,64 184,72 L 184,104 Q 184,112 192,112 L 200,112" fill="none" stroke="#4338ca" stroke-width="1.4" marker-end="url(#diagram-system-overview-arrow-outage)"/>
@@ -71,7 +71,7 @@ svg { width: 100%; min-width: 960px; display: block; }
 <rect x="562" y="32" width="46" height="12" rx="2" fill="#ffffff" stroke="#8b5cf6" stroke-width="0.8"/>
 <text x="585.0" y="41" fill="#6d28d9" font-size="7" font-weight="600" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle" letter-spacing="0.08em">ENSEMBLE</text>
 <text x="636.0" y="64.0" fill="#6d28d9" font-size="13" font-weight="600" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Inference</text>
-<text x="636.0" y="79.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">frozen GRU + XGBoost</text>
+<text x="636.0" y="79.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">GRU + XGBoost</text>
 <text x="636.0" y="92.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">infer.py</text>
 <rect x="552" y="160" width="168" height="80" rx="6" fill="#ffffff"/>
 <rect x="552" y="160" width="168" height="80" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.2"/>
@@ -84,9 +84,9 @@ svg { width: 100%; min-width: 960px; display: block; }
 <rect x="552" y="300" width="168" height="72" rx="6" fill="#fff7ed" stroke="#f97316" stroke-width="1.2"/>
 <rect x="562" y="308" width="32" height="12" rx="2" fill="#ffffff" stroke="#f97316" stroke-width="0.8"/>
 <text x="578.0" y="317" fill="#c2410c" font-size="7" font-weight="600" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle" letter-spacing="0.08em">TRAIN</text>
-<text x="636.0" y="336.0" fill="#c2410c" font-size="13" font-weight="600" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Reference trainer</text>
-<text x="636.0" y="351.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">XGBoost, 2022–2024</text>
-<text x="636.0" y="364.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">reference.py</text>
+<text x="636.0" y="336.0" fill="#c2410c" font-size="13" font-weight="600" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">XGBoost baseline</text>
+<text x="636.0" y="351.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">trained on 2022–2024</text>
+<text x="636.0" y="364.0" fill="#475569" font-size="9.5" font-weight="400" font-family="'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" text-anchor="middle">make train</text>
 <rect x="768" y="160" width="168" height="80" rx="6" fill="#ffffff"/>
 <rect x="768" y="160" width="168" height="80" rx="6" fill="#f1f5f9" stroke="#334155" stroke-width="1.2"/>
 <rect x="778" y="168" width="58" height="12" rx="2" fill="#ffffff" stroke="#334155" stroke-width="0.8"/>
@@ -106,13 +106,13 @@ svg { width: 100%; min-width: 960px; display: block; }
 <rect x="434" y="424" width="14" height="14" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
 <text x="454" y="435" fill="#475569" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Pipeline</text>
 <rect x="524" y="424" width="14" height="14" rx="3" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.2"/>
-<text x="544" y="435" fill="#6d28d9" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Frozen ensemble</text>
-<rect x="654" y="424" width="14" height="14" rx="3" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.2"/>
-<text x="674" y="435" fill="#1d4ed8" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Warehouse</text>
-<rect x="749" y="424" width="14" height="14" rx="3" fill="#fff7ed" stroke="#f97316" stroke-width="1.2"/>
-<text x="769" y="435" fill="#c2410c" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Trainer</text>
-<rect x="833" y="424" width="14" height="14" rx="3" fill="#f1f5f9" stroke="#334155" stroke-width="1.2"/>
-<text x="853" y="435" fill="#0f172a" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Evaluation</text>
+<text x="544" y="435" fill="#6d28d9" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Ensemble</text>
+<rect x="614" y="424" width="14" height="14" rx="3" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.2"/>
+<text x="634" y="435" fill="#1d4ed8" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Warehouse</text>
+<rect x="709" y="424" width="14" height="14" rx="3" fill="#fff7ed" stroke="#f97316" stroke-width="1.2"/>
+<text x="729" y="435" fill="#c2410c" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Baseline</text>
+<rect x="799" y="424" width="14" height="14" rx="3" fill="#f1f5f9" stroke="#334155" stroke-width="1.2"/>
+<text x="819" y="435" fill="#0f172a" font-size="10.5" font-weight="500" font-family="'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="start">Evaluation</text>
 </svg>
 </div>
 </div>
