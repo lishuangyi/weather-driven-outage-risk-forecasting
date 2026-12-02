@@ -1,4 +1,4 @@
-"""GRU history network inference: pack the native frame into [sequence, lead, feature] tensors and run the network.
+"""GRU history network inference (called through ModelStore.gru): pack the native frame into [sequence, lead, feature] tensors and run the network.
 
 One sequence is one (county, issue). Features are standardised with the fitted normaliser, NaN set to 0 and clipped
 to [-8, 8]; the history and state inputs come from features.history.sequence_inputs. Each sequence is evaluated on its
@@ -10,8 +10,8 @@ import numpy as np
 import polars as pl
 import torch
 
-from .features.history import sequence_inputs
-from .model_store import feature_matrix
+from ..features.history import sequence_inputs
+from .matrix import feature_matrix
 
 TIME = ['issue_sin', 'issue_cos', 'day_sin', 'day_cos']
 

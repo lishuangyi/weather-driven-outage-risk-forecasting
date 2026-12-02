@@ -1,20 +1,35 @@
-"""Loading and evaluation of the submitted models (XGBoost boosters and the two GRU history networks)."""
+"""Loading and evaluation of the model files named in a configuration (XGBoost boosters and the two GRU networks).
+
+ModelBackend is what the tasks call; ModelStore is the default implementation. Another backend (a stub for tests, a
+different runtime, a recorder of member inputs) only needs `device`, `tree` and `gru` with the same row alignment
+and precision: float32 outputs, one value per input row, in input order.
+"""
 from __future__ import annotations
+
+from typing import Protocol
 
 import numpy as np
 import polars as pl
 import torch
 import xgboost as xgb
 
-from .config import Config
+from ..config import Config
+from . import sequence
+from .matrix import feature_matrix
 from .networks import HistoryGRUForecaster
 
+__all__ = ['ModelBackend', 'ModelStore', 'feature_matrix']
 
-def feature_matrix(frame: pl.DataFrame, features: list[str]) -> np.ndarray:
-    """Model input as float32, non-finite values as NaN (the boosters' missing value)."""
-    x = np.array(frame.select(features).to_numpy(), dtype=np.float32, copy=True)
-    x[~np.isfinite(x)] = np.nan
-    return x
+
+class ModelBackend(Protocol):
+    device: str
+
+    def tree(self, path: str, x: np.ndarray, rounds: int | None = None) -> np.ndarray:
+        """Raw output (float32) of the booster at `path` (relative to the package root) for the rows of x."""
+
+    def gru(self, task: str, frame: pl.DataFrame, raw: dict, lead_step: int, leads: int, q95: float) -> np.ndarray:
+        """Output (float32) of the Task A ('task_a') or Task B ('task_b') GRU network for the rows of frame (native
+        rows sorted by county, issue, lead_minutes); raw: (county, issue) -> 672-step history."""
 
 
 class ModelStore:
@@ -42,6 +57,10 @@ class ModelStore:
         if self.device == 'cuda':
             return m.predict(xgb.DMatrix(x, nthread=4))
         return m.inplace_predict(x)
+
+    def gru(self, task: str, frame: pl.DataFrame, raw: dict, lead_step: int, leads: int, q95: float) -> np.ndarray:
+        model, norm = self.network(task)
+        return sequence.predict(model, norm, frame, raw, lead_step, leads, self.config, self.device, q95)
 
     def network(self, name: str) -> tuple[HistoryGRUForecaster, dict]:
         """Task A ('task_a') or Task B ('task_b') GRU network and its fitted normalisers."""

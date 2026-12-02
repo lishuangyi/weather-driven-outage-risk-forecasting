@@ -20,7 +20,7 @@ import math
 import numpy as np
 import polars as pl
 
-from ..networks import STATE_COLUMNS
+from ..models.networks import STATE_COLUMNS
 
 HISTORY_NAMES = (['hist_latest_x', 'hist_latest_observation_age_minutes', 'hist_available', 'hist_missing_flags']
                  + [f'hist_lag_{n}m_x' for n in (15, 30, 60, 120, 180, 360, 720, 1440)]

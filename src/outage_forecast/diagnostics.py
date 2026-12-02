@@ -56,12 +56,25 @@ def _weather_coverage(frame: pl.DataFrame) -> dict:
 
 
 class Diagnostics:
-    def __init__(self):
+    """Collected by pipeline.forecast and the tasks. After a run:
+      routes[task]       county, issue, lead_minutes, route: the path of every native row
+      members[task]      with keep_members=True, per member name: county, issue, lead_minutes, value (the member's
+                         output on the rows it was evaluated on, in its own dtype and scale, before blending)
+      anchors, extra     Task B anchors and run facts, for the summary
+    """
+    def __init__(self, keep_members: bool = False):
         self.error: str | None = None
+        self.keep_members = keep_members
         self.routes: dict[str, pl.DataFrame] = {}
+        self.members: dict[str, dict[str, pl.DataFrame]] = {'A': {}, 'B': {}}
         self.weather: dict[str, dict] = {}
         self.groups: list[dict] = []
         self.outages: dict[str, dict] = {}
+        self.anchors: pl.DataFrame | None = None
+        self.extra: dict = {}
+
+    def record_run(self, anchors: pl.DataFrame, extra: dict) -> None:
+        self.anchors, self.extra = anchors, extra
 
     # ----------------------------------------------------------------- collection (called by the pipeline and tasks)
     @guarded
@@ -82,6 +95,10 @@ class Diagnostics:
                                 'grid_24h': int(np.sum(ts > issue - DAY)), 'grid_7d': int(np.sum(ts > issue - WEEK)),
                                 'latest_age_min': float((issue - ts[-1]) / 60) if len(ts) else None,
                                 'usable_records': int(len(ts))})
+
+    @guarded
+    def member(self, task: str, name: str, rows: pl.DataFrame, values: np.ndarray) -> None:
+        self.members[task][name] = rows.select('county', 'issue', 'lead_minutes').with_columns(pl.Series('value', values))
 
     @guarded
     def task_a(self, frame, latest, no_history, no_weather, no_radar) -> None:

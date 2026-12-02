@@ -26,26 +26,15 @@ BANDS = {'A': [(60, 360), (420, 1440), (1500, 2880)], 'B': [(5, 10), (15, 60), (
 
 def predict(input_dir: Path, work: Path) -> tuple[dict, dict]:
     files, routes = {}, {}
-    captured = {}
-
-    class Capturing(diagnostics.Diagnostics):
-        def __init__(self):
-            super().__init__()
-            captured['d'] = self
-
-    original = pipeline.diagnostics.Diagnostics
-    pipeline.diagnostics.Diagnostics = Capturing
-    try:
-        for name, cfg in CONFIGS.items():
-            files[name] = work / f'{name}.csv'
-            cached = {t: work / f'{name}.routes_{t}.parquet' for t in ('A', 'B')}
-            if not (files[name].exists() and all(q.exists() for q in cached.values())):
-                pipeline.run(input_dir, files[name], 'cuda', config=Config.load(Path(cfg)))
-                for t, q in cached.items():
-                    captured['d'].routes[t].write_parquet(q)
-            routes[name] = {t: pl.read_parquet(q) for t, q in cached.items()}
-    finally:
-        pipeline.diagnostics.Diagnostics = original
+    for name, cfg in CONFIGS.items():
+        files[name] = work / f'{name}.csv'
+        cached = {t: work / f'{name}.routes_{t}.parquet' for t in ('A', 'B')}
+        if not (files[name].exists() and all(q.exists() for q in cached.values())):
+            diag = diagnostics.Diagnostics()
+            pipeline.run(input_dir, files[name], 'cuda', config=Config.load(Path(cfg)), diag=diag)
+            for t, q in cached.items():
+                diag.routes[t].write_parquet(q)
+        routes[name] = {t: pl.read_parquet(q) for t, q in cached.items()}
     return files, routes
 
 

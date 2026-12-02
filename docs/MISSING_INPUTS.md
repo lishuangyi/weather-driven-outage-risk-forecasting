@@ -25,7 +25,7 @@ pinned by `tests/test_weather_flags.py`.
 | outage history: no usable record | history-free tree, trained with masked inputs, replaces everything | monthly median outage share of the county (climatology) |
 
 Missing history takes priority over missing weather. The model files and the routing rules are in
-`configs/inference.json`, and the code is in `task_a.py` and `task_b.py`.
+`configs/inference.json`, and the code is in `tasks/task_a.py` and `tasks/task_b.py`.
 
 ## What it costs (June–August 2025)
 

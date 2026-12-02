@@ -48,6 +48,11 @@ def assemble(requests: pl.DataFrame, native: dict[str, pl.DataFrame], anchors: p
                             pl.Series('predicted_risk', [format(risk(v, x0[arch], k), '.17g') for v, arch in zip(p, out['arch'])]))
 
 
+def submission(out: pl.DataFrame) -> pl.DataFrame:
+    """The seven output columns (strings) of an assembled frame, in output order."""
+    return out.select(*[pl.col('key_' + c).alias(c) for c in COLUMNS[:5]], 'predicted_x', 'predicted_risk')
+
+
 def write(out: pl.DataFrame, path: Path) -> None:
-    frame = out.select(*[pl.col('key_' + c).alias(c) for c in COLUMNS[:5]], 'predicted_x', 'predicted_risk')
-    frame.write_csv(path, line_terminator='\r\n', quote_style='necessary')
+    """CSV of the seven columns (CRLF line ends, as the challenge files)."""
+    submission(out).write_csv(path, line_terminator='\r\n', quote_style='necessary')
