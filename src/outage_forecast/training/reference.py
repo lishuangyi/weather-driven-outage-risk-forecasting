@@ -1,7 +1,7 @@
 """Reference model: one XGBoost (Tweedie) model per task, trained from scratch on the SQL warehouse examples.
 
-    python -m outage_forecast.reference train            # 3 stages below, writes models/reference/ and the report
-    python -m outage_forecast.reference predict --input-dir data/inputs/input_2025 --output out/reference.csv
+    python -m outage_forecast.training.reference train            # 3 stages below, writes models/reference/ and the report
+    python -m outage_forecast.training.reference predict --input-dir data/inputs/input_2025 --output out/reference.csv
 
 A from-scratch counterpart of the frozen ensemble (whose weights come from the original experiment code): one
 documented recipe, one feature table (gold.examples, built in SQL), fixed hyper-parameters and a chronological split.
@@ -34,9 +34,9 @@ import numpy as np
 import polars as pl
 import xgboost as xgb
 
-from .config import PACKAGE_ROOT, Config
-from .metrics import task_score
-from .warehouse import build
+from ..config import PACKAGE_ROOT, Config
+from ..metrics import task_score
+from ..warehouse import build
 
 KEYS = ['task', 'county', 'issue_s', 'target_s']
 LABEL = 'truth_x'
@@ -277,7 +277,7 @@ def load_models() -> tuple[dict[str, tuple[xgb.Booster, str]], list[str]]:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    p = argparse.ArgumentParser(prog='python -m outage_forecast.training.reference', description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='command', required=True)
     t = sub.add_parser('train', help='run the three stages and save models/reference/')
     t.add_argument('--device', default='cuda' if xgb.build_info().get('USE_CUDA') else 'cpu')

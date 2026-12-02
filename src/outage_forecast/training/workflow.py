@@ -1,10 +1,10 @@
 """Explicit training workflow: prepare -> fit -> predict -> evaluate, every step with its inputs and windows given.
 
-    python -m outage_forecast.workflow prepare --input-dir data/inputs/input_2022_full --issues 2022-01-01 2023-01-01 \
+    python -m outage_forecast.training.workflow prepare --input-dir data/inputs/input_2022_full --issues 2022-01-01 2023-01-01 \
         --label-cutoff 2023-01-01 --out work/prepared/2022_c2023
-    python -m outage_forecast.workflow predict --model-dir work/models/fold1 --input-dir data/inputs/input_2023_full \
+    python -m outage_forecast.training.workflow predict --model-dir work/models/fold1 --input-dir data/inputs/input_2023_full \
         --issues 2023-01-01 2024-01-01 --output work/predictions/fold1_2023.csv
-    python -m outage_forecast.workflow evaluate --predictions work/predictions/fold1_2023.csv \
+    python -m outage_forecast.training.workflow evaluate --predictions work/predictions/fold1_2023.csv \
         --truth-dir data/inputs/input_2023_full --issues 2023-01-01 2024-01-01 --out work/eval/fold1_2023.json
 
 prepare   point-in-time features of the issues in a window (gold.features) and, with a cut-off C, the labels as known
@@ -15,7 +15,7 @@ fit       (see fit()) reads only prepared directories: it never opens an input d
 predict   reads only features (gold.features) of the issue window: no label is built into its input.
 evaluate  the only step that takes a truth snapshot; scores with sql/scoring next to persistence on one cohort.
 
-The legacy `python -m outage_forecast.reference train` stays as the recorded reference recipe; it loads every year,
+The legacy `python -m outage_forecast.training.reference train` stays as the recorded reference recipe; it loads every year,
 2025 included, at the start and is not used for new experiments.
 """
 from __future__ import annotations
@@ -28,9 +28,9 @@ from pathlib import Path
 
 import polars as pl
 
-from .provenance import input_manifest, manifest_sha256, sha256
+from ..provenance import input_manifest, manifest_sha256, sha256
+from ..warehouse import build, scope_filter
 from .reference import KEYS, LABEL, fetch
-from .warehouse import build, scope_filter
 
 LABEL_RULE = 'gold.labels_as_of v1: versions with source_record_time < C, latest by (source_record_time, delivery row), ' \
              'then the task label rule; targets >= C unlabelled'
@@ -92,7 +92,7 @@ def load_prepared(directory: Path) -> tuple[pl.DataFrame, dict]:
 # ------------------------------------------------------------------------------------------------ evaluate
 def evaluate(predictions: Path, truth_dir: Path, issues: tuple[str, str] | None) -> dict:
     """Scores of a predictions file on the requests of the issue window, next to persistence, with coverage."""
-    from .run_report import evaluate as score
+    from ..run_report import evaluate as score
 
     con = build(Path(truth_dir))
     try:
@@ -106,7 +106,7 @@ def evaluate(predictions: Path, truth_dir: Path, issues: tuple[str, str] | None)
 
 # ------------------------------------------------------------------------------------------------ command line
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    p = argparse.ArgumentParser(prog='python -m outage_forecast.training.workflow', description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='command', required=True)
     a = sub.add_parser('prepare', help='point-in-time features and labels as of a cut-off')
     a.add_argument('--input-dir', type=Path, required=True)

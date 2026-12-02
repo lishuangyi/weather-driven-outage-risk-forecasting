@@ -31,9 +31,9 @@ warehouse:        ## DuckDB warehouse of the inputs + scores of out/predictions.
 sql-smoke:        ## DuckDB warehouse on the 2-day fixture, scored with the recorded predictions; needs no model files
 	PYTHONPATH=src $(PY) -m outage_forecast.warehouse build --input-dir tests/fixtures/mini_input --predictions tests/fixtures/expected_predictions.parquet --db out/smoke.duckdb
 refit:            ## re-fit the v1 ensemble from the public inputs + 40-county training inputs (GPU, about 1-1.5 h): configs/inference_refit_v1.json
-	PY=$(PY) bash scripts/reproduce_v1.sh
+	PY=$(PY) bash scripts/refit_v1.sh
 train:            ## reference model from scratch: needs `python scripts/download_artifacts.py training full-2025` (≈3 min on GPU)
-	PYTHONPATH=src $(PY) -m outage_forecast.reference train
+	PYTHONPATH=src $(PY) -m outage_forecast.training.reference train
 bootstrap:        ## paired block-bootstrap CI vs persistence on 2025 (needs full-2025 inputs and FROZEN_2025 predictions, ≈5 min)
 	PYTHONPATH=src $(PY) -m outage_forecast.evaluation --input-dir data/inputs/input_2025_full --predictions $(FROZEN_2025) --name "frozen ensemble" --out artifacts/evaluation/bootstrap_2025_frozen.json
 calibration:      ## event probability next to the challenge risk: fit June-August 2025, evaluate September-December

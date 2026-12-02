@@ -1,9 +1,9 @@
-"""Reproduction of the frozen ensemble: the archived training-time rules re-implemented in outage_forecast.reproduce."""
+"""Reproduction of the frozen ensemble: the archived training-time rules re-implemented in outage_forecast.training.ensemble."""
 import math
 
 import polars as pl
 
-from outage_forecast.reproduce import legacy_truth_a
+from outage_forecast.training.ensemble.tables import legacy_truth_a
 
 T = 1_700_000_100 // 900 * 900
 
@@ -35,7 +35,7 @@ def test_only_a_mean_above_one_is_missing():
 def test_cohort_digest_depends_on_the_key_values_not_on_their_objects():
     import numpy as np
 
-    from outage_forecast.reproduce._replay import cohort_sha256
+    from outage_forecast.training.ensemble.replay import cohort_sha256
 
     def keys(county):
         return np.rec.fromarrays([np.array([1.0, 2.0]), np.array([county, '06037'], dtype=object),

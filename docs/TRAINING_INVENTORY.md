@@ -61,7 +61,7 @@ Software at fit time: missing (no lock file of the training environment was arch
 - **Recipes**: recovered for every member and fallback, from the archived source, the archived training receipts
   (`models/<name>/model.json`, which record every argument and the training-matrix hashes) and the white paper. The
   scripts depend on a deep chain of experiment modules with hard-coded absolute paths, so they are re-implemented in
-  `src/outage_forecast/reproduce/` (a single `reproduce.py` until 1.3.0), recipe by recipe (`configs/reproduction.json`).
+  `src/outage_forecast/training/ensemble/` (`src/outage_forecast/reproduce.py` until 1.3.0), recipe by recipe (`configs/reproduction.json`).
 - **Data**: the 40-county inputs needed to rebuild the training tables exist (outage counts, radar, weather,
   denominators); the 35 neighbour denominators are kept as the constants pinned in `configs/inference.json`.
 - **Not recovered**: the cached training tables themselves, the training-time weather snapshot of 2022-2024, the

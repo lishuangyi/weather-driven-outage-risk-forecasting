@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from ..config import PACKAGE_ROOT, Config
-from ..provenance import sha256
+from ...config import PACKAGE_ROOT, Config
+from ...provenance import sha256
 from .recipes import profile
 
 
@@ -65,7 +65,7 @@ def export(models: Path, out_models: Path, out_config: Path) -> dict:
                 spec['constants'][region] = fitted['regions'][region]['constants']
     h = b['history_missing']
     h['path'], h['sha256'] = place(models / 'fallback_no_history_climatology.json', 'task_b/fallback_no_history_climatology.json')
-    cfg['description'] = ('Runtime configuration of the v1 ensemble re-fitted from public data by outage_forecast.reproduce '
+    cfg['description'] = ('Runtime configuration of the v1 ensemble re-fitted from public data by outage_forecast.training.ensemble '
                           '(configs/reproduction.json); members, weights, routes and fixed constants as in configs/inference.json.')
     out_config.write_text(json.dumps(cfg, indent=1) + '\n')
     Config.load(out_config, verify_models=True)          # every file present with its SHA-256

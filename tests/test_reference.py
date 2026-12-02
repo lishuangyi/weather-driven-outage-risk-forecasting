@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from conftest import FIXTURE, KEYS, read_predictions
-from outage_forecast.reference import LABEL, examples, feature_names, fit, labelled, predict, write_predictions
+from outage_forecast.training.reference import LABEL, examples, feature_names, fit, labelled, predict, write_predictions
 from outage_forecast.warehouse import build
 
 
@@ -42,7 +42,7 @@ def test_predictions_have_the_standard_format(tmp_path):
 def test_fetch_keeps_sql_null_apart_from_zero():
     import duckdb
 
-    from outage_forecast.reference import fetch
+    from outage_forecast.training.reference import fetch
 
     f = fetch(duckdb.connect(), 'SELECT * FROM (VALUES (1.5, 1), (NULL, NULL), (0.0, 0)) t(x, n)')
     assert f['x'].to_list() == [1.5, None, 0.0]

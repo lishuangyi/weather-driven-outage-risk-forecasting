@@ -41,8 +41,8 @@ registry. A task module holds the order of the blend and the precedence of its f
 
 | Module | Responsibility |
 |---|---|
-| `reproduce/` | re-fit of the v1 ensemble from public data (`python -m outage_forecast.reproduce`, `make refit`): `recipes` (profile), `tables` (training tables), `trees`, `gru`, `families` (fits and comparisons), `_export` (runtime configuration), `_replay` (locked 2025 replay), `cli` |
-| `reference.py`, `workflow.py` | reference trainer on the DuckDB training table (`gold.*` views, not the Python inference features); `workflow` prepares point-in-time features and as-of labels and evaluates predictions (`prepare`, `evaluate`) |
+| `training/ensemble/` | training of the v1 ensemble from the public inputs and its recorded recipes (`python -m outage_forecast.training.ensemble`, `make refit`): `recipes` (profile), `tables` (training tables), `trees`, `gru`, `families` (fits and comparisons), `export` (runtime configuration), `replay` (locked comparison with the frozen ensemble), `cli` |
+| `training/reference.py`, `training/workflow.py` | reference trainer on the DuckDB training table (`gold.*` views, not the Python inference features); `workflow` prepares point-in-time features and as-of labels and evaluates predictions (`prepare`, `evaluate`) |
 | `warehouse.py` + `sql/` | DuckDB warehouse: bronze/silver/gold layers, quality checks, the official scorer |
 | `evaluation.py`, `metrics.py`, `calibration.py`, `alerts.py` | paired block bootstrap, challenge score, event probability, alert replay |
 | `provenance.py`, `run_report.py` | input and prediction digests; the versioned run report and the tables in the docs |
@@ -73,7 +73,7 @@ frame = forecast(tables, config, 'cpu')
 `configs/inference.json`, change `path` / `weights` / `normalizer` / `checkpoint` and their `sha256` fields (the
 Task A GRU has separate weights and normalizer files, the Task B GRU one checkpoint), and keep the feature schema of
 each member. `Config.load` refuses a file whose hash differs. `python infer.py --config <file>` selects the
-configuration, and `reproduce export` writes one for re-fitted files.
+configuration, and `python -m outage_forecast.training.ensemble export` writes one for newly fitted files.
 
 **Model backend.** `forecast(..., models=backend)` replaces how members are evaluated (on the backend's own
 device). A backend has `device`,

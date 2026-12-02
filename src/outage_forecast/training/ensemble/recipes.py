@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from ..config import PACKAGE_ROOT
+from ...config import PACKAGE_ROOT
 
 PROFILE = PACKAGE_ROOT / 'configs' / 'reproduction.json'
 

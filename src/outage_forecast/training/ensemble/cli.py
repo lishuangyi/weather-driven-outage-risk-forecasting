@@ -1,9 +1,9 @@
-"""Re-fitting the frozen v1.0.0 ensemble from its recorded recipes (configs/reproduction.json).
+"""Training of the v1 ensemble from its recorded recipes (configs/reproduction.json).
 
-    python -m outage_forecast.reproduce table task_a_main --year 2024 \
+    python -m outage_forecast.training.ensemble table task_a_main --year 2024 \
         --inputs data/inputs/input_2024_full --training data/training/training_2024 --out work/reproduce/tables
-    python -m outage_forecast.reproduce fit task_a_joint_tree --tables work/reproduce/tables --out work/reproduce/models/run1
-    python -m outage_forecast.reproduce compare task_a_joint_tree --tables work/reproduce/tables --year 2024 \
+    python -m outage_forecast.training.ensemble fit task_a_joint_tree --tables work/reproduce/tables --out work/reproduce/models/run1
+    python -m outage_forecast.training.ensemble compare task_a_joint_tree --tables work/reproduce/tables --year 2024 \
         --model work/reproduce/models/run1/task_a_joint_tree.ubj --out work/reproduce/compare/run1.json
 
 Training tables are built with the repository's inference feature code (the white paper of the original project
@@ -17,18 +17,18 @@ import argparse
 import json
 from pathlib import Path
 
-from ..config import PACKAGE_ROOT
-from ._export import export
-from ._replay import replay
+from ...config import PACKAGE_ROOT
+from .export import export
 from .families import fit_climatology, fit_family
 from .gru import compare_gru, fit_gru
 from .recipes import profile
+from .replay import replay
 from .tables import TABLES, write_table
 from .trees import compare, fit
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog='python -m outage_forecast.reproduce', description=__doc__.split('\n')[0])
+    p = argparse.ArgumentParser(prog='python -m outage_forecast.training.ensemble', description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='command', required=True)
     t = sub.add_parser('table')
     t.add_argument('table', choices=sorted(TABLES))

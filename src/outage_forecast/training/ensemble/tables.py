@@ -12,14 +12,14 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..config import Config
-from ..features import task_a
-from ..features.base import native_frame
-from ..features.history import OutageHistory, model_outage_view
-from ..features.radar import RX, RadarSeries
-from ..features.weather import add_path_features, add_process_features, with_lagavg
-from ..inputs import read_outages, read_radar, read_weather
-from ..provenance import input_manifest, manifest_sha256, sha256
+from ...config import Config
+from ...features import task_a
+from ...features.base import native_frame
+from ...features.history import OutageHistory, model_outage_view
+from ...features.radar import RX, RadarSeries
+from ...features.weather import add_path_features, add_process_features, with_lagavg
+from ...inputs import read_outages, read_radar, read_weather
+from ...provenance import input_manifest, manifest_sha256, sha256
 from .recipes import KEY, profile
 
 
@@ -85,7 +85,7 @@ def _month_frame(tables: TrainingTables, year: int, month: int, config: Config) 
 def _month_frame_b(tables: TrainingTables, year: int, month: int, config: Config) -> pl.DataFrame:
     """All Task B native rows (00/06/12/18Z issues, 15..360 min) of one month: base, 00Z-run interpolated weather,
     radar exposure and the archived truth; no process features yet, nothing filtered."""
-    from ..features.weather import task_b_weather
+    from ...features.weather import task_b_weather
 
     _start, end = year_bounds(year)
     lo = int(datetime(year, month, 1, tzinfo=timezone.utc).timestamp())
@@ -115,7 +115,7 @@ def dropout_draws(year: int, config: Config) -> pl.DataFrame:
                              pl.Series('_drop_history', rng.random(keys.height) < rate))
 
 def _apply_dropout(frame: pl.DataFrame, draws: pl.DataFrame) -> pl.DataFrame:
-    from ..features.weather import WEATHER_FEATURES
+    from ...features.weather import WEATHER_FEATURES
 
     f = frame.join(draws, on=['county', 'issue'], how='left', maintain_order='left')
     history = [c for c in frame.columns if c.startswith(('hist_', 'roll_', 'slope_'))]
@@ -167,7 +167,7 @@ def build_table(name: str, tables: TrainingTables, year: int, config: Config, mo
 
 def sequence_state(tables: TrainingTables, keys: pl.DataFrame, config: Config) -> dict:
     """GRU history (7 days, 240 x 6) and the 11 event-state values per (county, issue), as at inference."""
-    from ..features import history as hist
+    from ...features import history as hist
 
     raws = []
     for county, issue in keys.iter_rows():

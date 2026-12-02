@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..config import PACKAGE_ROOT, Config
-from ..provenance import sha256
+from ...config import PACKAGE_ROOT, Config
+from ...provenance import sha256
 from .recipes import KEY, profile
 
 
@@ -124,7 +124,7 @@ def fit_gru(member: str, tables_dir: Path, out: Path, years=(2022, 2023, 2024)) 
     import torch
     import torch.nn.functional as F
 
-    from ..models.networks import HistoryGRUForecaster
+    from ...models.networks import HistoryGRUForecaster
 
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
     torch.use_deterministic_algorithms(True)
@@ -194,7 +194,7 @@ def compare_gru(member: str, tables_dir: Path, year: int, weights: Path, normali
     """Outputs of the re-fitted and the frozen network on the sequences of a panel year, each with its own normaliser."""
     import torch
 
-    from ..models.networks import HistoryGRUForecaster
+    from ...models.networks import HistoryGRUForecaster
 
     recipe = profile()['members'][member]
     config = Config.load(verify_models=False)

@@ -3,7 +3,7 @@
 Both are the same architecture, `HistoryGRUForecaster`: a residual temporal-convolution trunk over the forecast leads,
 whose context vector also receives a two-layer GRU encoding of the last 7 days of outage history and an MLP encoding of
 11 event-state values. Module names and parameter shapes match the saved state dicts exactly, so the submitted weights
-load unchanged. `heads` exposes the two heads for re-fitting (outage_forecast.reproduce).
+load unchanged. `heads` exposes the two heads for training (outage_forecast.training.ensemble).
 """
 import torch
 import torch.nn.functional as F

@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 
 from conftest import EXPECTED, FIXTURE
-from outage_forecast.workflow import epoch, evaluate, load_prepared, prepare
+from outage_forecast.training.workflow import epoch, evaluate, load_prepared, prepare
 
 DAY = ('2025-07-08', '2025-07-09')
 CUT = '2025-07-09'

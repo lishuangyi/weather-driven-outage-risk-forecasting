@@ -162,7 +162,7 @@ Two checks need local data and are skipped in CI: full-window parity (June–Aug
 
 ```
 src/outage_forecast/   inputs.py → features/ → tasks/ (members, blend, fallbacks) → models/ (backend) → output.py, pipeline.py;
-                       reproduce/ (re-fit), reference.py (trainer), warehouse.py (SQL), evaluation.py, calibration.py,
+                       training/ (ensemble/, reference.py, workflow.py), warehouse.py (SQL), evaluation.py, calibration.py,
                        alerts.py, run_report.py (docs/ARCHITECTURE.md)
 sql/                   bronze/ silver/ gold/ scoring/ events/ analysis/ (DuckDB)
 configs/               runtime configuration (feature schemas, member weights, fallbacks, model SHA-256); benchmark spec

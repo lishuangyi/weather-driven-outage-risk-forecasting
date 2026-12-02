@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..provenance import input_manifest, manifest_sha256, sha256
+from ...provenance import input_manifest, manifest_sha256, sha256
 
 REPLAY_WINDOWS = {'2025 full year': [('2025-01-01', '2026-01-01')],
                   'June-August 2025 (selection window of v1.0.0)': [('2025-06-01', '2025-09-01')],
@@ -26,8 +26,8 @@ def segmented_difference(cohort: dict, model_a: np.ndarray, model_b: np.ndarray,
     """Paired bootstrap of score(a) - score(b) with moving blocks of `block` consecutive issue days drawn separately
     inside each window segment (so no block joins May to September), each segment keeping its number of days; the
     challenge score is recomputed on the pooled resample."""
-    from ..evaluation import block_days, summarise
-    from ..metrics import task_score
+    from ...evaluation import block_days, summarise
+    from ...metrics import task_score
 
     day = cohort['days']
     segments = []
@@ -48,8 +48,8 @@ def replay(input_dir: Path, refit: Path, frozen: Path, reps: int = 2000, seed: i
     """Locked comparison of the re-fitted and the frozen ensemble: same inputs, requests, truth and evaluator. Scores,
     and paired block-bootstrap intervals (blocks of `block` consecutive issue days, the challenge score recomputed on
     every resample) of re-fit - frozen, re-fit - persistence and frozen - persistence, per window."""
-    from ..evaluation import load_cohort
-    from ..metrics import task_score
+    from ...evaluation import load_cohort
+    from ...metrics import task_score
 
     out = {'input_manifest_sha256': manifest_sha256(input_manifest(input_dir)), 'refit': {'file': Path(refit).name, 'sha256': sha256(refit)},
            'frozen': {'file': Path(frozen).name, 'sha256': sha256(frozen)}, 'bootstrap': {'block_days': block, 'reps': reps, 'seed': seed},

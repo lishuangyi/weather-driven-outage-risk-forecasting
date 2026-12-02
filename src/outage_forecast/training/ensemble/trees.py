@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..config import PACKAGE_ROOT, Config
-from ..provenance import sha256
+from ...config import PACKAGE_ROOT, Config
+from ...provenance import sha256
 from .recipes import KEY, profile
 
 
