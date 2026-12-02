@@ -1,5 +1,5 @@
-"""GRU members of the re-fit: sequence packing, normalisers, `reproduce fit` for the two networks and
-`reproduce compare` against a frozen network.
+"""GRU members of the re-fit: sequence packing, normalisers, `fit` for the two networks and `compare`
+against a frozen network.
 """
 from __future__ import annotations
 

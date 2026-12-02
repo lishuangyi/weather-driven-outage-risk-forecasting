@@ -9,6 +9,7 @@
 5. local score with the challenge formula, and forecast-against-observation charts.
 
 ```bash
+source .venv/bin/activate                                   # environment from make setup
 python demo/run_demo.py --data data/inputs/input_2025 --start 2025-07-08 --end 2025-07-15 --counties Harris --out out/demo
 python demo/run_demo.py --data data/inputs/input_2025 --start 2025-07-08 --tasks B          # one day, Task B only
 python demo/run_demo.py --data data/inputs/input_2024_full --start 2024-07-08 --end 2024-07-12 --generate-requests

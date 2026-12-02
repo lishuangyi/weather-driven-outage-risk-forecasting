@@ -1,5 +1,5 @@
-"""XGBoost members of the re-fit: labels, output scales, the chunked GPU training iterator, `reproduce fit`
-for tree members and `reproduce compare` against a frozen booster.
+"""XGBoost members of the re-fit: labels, output scales, the chunked GPU training iterator, `fit`
+for tree members and `compare` against a frozen booster.
 """
 from __future__ import annotations
 

@@ -60,9 +60,10 @@ byte for byte; lint, tests and the SQL smoke test passed.
 Stack: NVIDIA driver 621.40, CUDA 12.8, xgboost 3.4.1, torch 2.11.0+cu128, cupy 14.2.0, Python 3.12.13 under WSL2.
 Release 1.3.1 (environments built with uv, code split into modules) was checked the same way, with two more cold
 runs from fresh clones, each with an empty work directory: commit `12baa9d` (v1.3.0) in a uv environment with
-uv's Python 3.12.15, and commit `db039a6` (1.3.1 layout) set up by `make setup-cuda`. Both reproduced all 18
-tables, all 126 model files and the committed configuration byte for byte (the 1.3.1 run: `make refit` 88 min,
-peak 8.4 GB RAM; lint, 111 tests and the SQL smoke test passed).
+uv's Python 3.12.15, and commit `db039a6` (1.3.1 layout) set up by `make setup-cuda`. Each reproduced all 18
+tables, all 126 model files and the configuration committed at its own commit byte for byte (the two differ only
+in the description string). The 1.3.1 run: `make refit` 88 min, peak 8.4 GB RAM; lint, the tests (111 passed,
+1 skipped) and the SQL smoke test passed.
 Other GPUs, drivers or package versions were not checked and may give slightly different models.
 
 ## What matches the frozen ensemble exactly
@@ -140,7 +141,9 @@ Pre-registered in `configs/reproduction.json` (`replay_2025`) and run once, afte
 and evaluator. Intervals: paired block bootstrap, 7 consecutive issue days per block, drawn separately inside each
 window segment, 2,000 resamples, seed 0, 95 % percentile interval, challenge score recomputed on every resample
 ([`artifacts/reproduction/replay_2025.json`](../artifacts/reproduction/replay_2025.json), with the SHA-256 of both
-prediction files and of the inputs).
+prediction files and of the inputs). In 1.3.1 the replay was rerun once with the same files, only to check the
+new cohort digest: every score and interval matched this record, and only the six `cohort_sha256` values were
+replaced (the old ones hashed memory addresses; see `cohort_sha256_note` in the record).
 
 | Window (role in the development of v1.0.0) | Task | Re-fit | Frozen | Persistence | Re-fit − frozen [95 % interval] | Re-fit − persistence | Frozen − persistence |
 |---|---|---:|---:|---:|---:|---:|---:|

@@ -1,4 +1,4 @@
-"""Export of the re-fitted files as a runtime configuration (`reproduce export`)."""
+"""Export of the re-fitted files as a runtime configuration (`export`)."""
 from __future__ import annotations
 
 import json

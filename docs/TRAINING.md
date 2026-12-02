@@ -10,6 +10,7 @@ spans many scripts and caches and is not part of this repository. There are two 
   one feature table, one fixed recipe and a chronological protocol.
 
 ```bash
+source .venv/bin/activate                                   # environment from make setup
 python scripts/download_artifacts.py training full-2025     # 2022–2025 full-year inputs (≈1.1 GB)
 make train                                                  # ≈3 min on a GPU; writes models/reference/
 python -m outage_forecast.training.reference predict --input-dir data/inputs/input_2025 --output out/reference.csv

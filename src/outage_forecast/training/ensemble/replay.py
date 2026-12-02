@@ -1,4 +1,4 @@
-"""Locked 2025 replay of the re-fitted vs the frozen ensemble (`reproduce replay`)."""
+"""Locked 2025 replay of the re-fitted vs the frozen ensemble (`replay`)."""
 from __future__ import annotations
 
 import hashlib

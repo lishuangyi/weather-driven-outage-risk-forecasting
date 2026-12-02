@@ -1,5 +1,5 @@
 """Training tables of the re-fit: native rows of a training year with the inference feature code, the
-training-time truth rule, the missing-input dropout and the training filter (`reproduce table`).
+training-time truth rule, the missing-input dropout and the training filter (`table`).
 """
 from __future__ import annotations
 
