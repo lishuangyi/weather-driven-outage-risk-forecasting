@@ -6,9 +6,8 @@ verified time coordinate skips some leads. This table maps each stored time to t
 <coordinates_dir> holds the per-run coordinate audits written by the HRRR download stage (<YYYYMMDD>_00z.json).
 Runs without a verified ASNOW coordinate are absent (their ASNOW statistics are not used).
 """
-import json
 import argparse
-import sys
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 

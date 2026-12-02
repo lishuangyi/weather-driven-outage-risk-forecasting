@@ -154,3 +154,53 @@ def test_full_window_matches(tmp_path):
 def test_analysis_queries_run(warehouse, query):
     rows = warehouse.sql(query.read_text(encoding='utf-8')).fetchall()
     assert rows, f'{query.name} returned no rows'
+
+
+# ---------------------------------------------------------------- freshness of the latest observation (brief 4.2)
+def test_a_four_day_old_record_is_the_latest_observation_in_both(fixture_copy):
+    """County 33015 keeps a single record, 4 days before the first issue. Python reads everything visible at T, and the
+    SQL warehouse must give the same latest value, age, lags, missing count and persistence forecast (the look-back
+    view of 3 days used to drop the record)."""
+    from datetime import datetime, timezone
+
+    path = fixture_copy / 'eaglei' / 'eaglei_outages.parquet'
+    old = datetime(2025, 7, 4, tzinfo=timezone.utc)
+    t = pl.read_parquet(path)
+    single = pl.DataFrame({'county_fips': ['33015'], 'timestamp': [old], 'customers_out': [1234.0],
+                           'source_record_time': [old]}, schema=t.schema)
+    pl.concat([t.filter(pl.col('county_fips') != '33015'), single]).write_parquet(path)
+
+    con = build(fixture_copy)
+    sql = to_polars(con.sql("SELECT * EXCLUDE (issue_time) FROM gold.history_features WHERE county = '33015'"))
+    expected = python_history(fixture_copy, sql)
+    first = int(datetime(2025, 7, 8, tzinfo=timezone.utc).timestamp())
+    row = sql.filter((pl.col('task') == 'A') & (pl.col('issue_s') == first)).row(0, named=True)
+    assert row['hist_latest_x'] == pytest.approx(1234 / 154_048, rel=1e-12)
+    assert row['hist_latest_observation_age_minutes'] == 4 * 1440
+    assert row['hist_lag_1440m_x'] == row['hist_latest_x'] and row['hist_available'] == 1.0
+    assert row['roll_mean_1440'] is None                       # windows stay within 24 h
+    for r in sql.iter_rows(named=True):
+        py = expected[r['task'], r['county'], int(r['issue_s'])]
+        for name in HISTORY_NAMES:
+            assert_same(r[name], py[name], f"{r['task']} {r['county']} {r['issue_s']} {name}")
+    # persistence forecast of the scorer = the latest visible value held, as in the Python anchor
+    persistence = con.execute("SELECT DISTINCT coalesce(hist_latest_x, 0) FROM gold.history_features "
+                              "WHERE county = '33015'").fetchall()
+    assert persistence == [(pytest.approx(1234 / 154_048, rel=1e-12),)]
+    con.close()
+
+
+def test_the_look_back_no_longer_changes_any_feature(fixture_copy):
+    """Latest value and lags are as-of lookups: a 1-day and a 3-day look-back give the same history features."""
+    from datetime import datetime, timezone
+
+    path = fixture_copy / 'eaglei' / 'eaglei_outages.parquet'
+    t = pl.read_parquet(path)
+    gap = (pl.col('county_fips') == '12086') & pl.col('timestamp').is_between(
+        datetime(2025, 7, 6, tzinfo=timezone.utc), datetime(2025, 7, 8, 9, tzinfo=timezone.utc))
+    t.filter(~gap).write_parquet(path)                         # a 2-day gap that ends after the first issues
+    query = 'SELECT * EXCLUDE (issue_time) FROM gold.history_features ORDER BY task, county, issue_s'
+    short, long = (to_polars(build(fixture_copy, lookback_minutes=m).sql(query)) for m in (1440, 4320))
+    assert short.equals(long)
+    with pytest.raises(ValueError):
+        build(fixture_copy, lookback_minutes=60)

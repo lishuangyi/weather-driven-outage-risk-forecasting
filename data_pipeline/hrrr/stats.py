@@ -12,7 +12,6 @@ from typing import Any
 
 import numpy as np
 
-
 STAT_QUANTILES = (0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99)
 TAIL_FRACTIONS = (0.05, 0.10)
 

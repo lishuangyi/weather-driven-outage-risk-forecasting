@@ -34,9 +34,7 @@ from .decode import (
     LCC_LAT0_RAD,
     LCC_LON0_RAD,
     LCC_RADIUS_M,
-    chunk_id as hrrr_chunk_id,
 )
-
 
 DEFAULT_POLYGON_CRS = "EPSG:4326"
 DEFAULT_TIGER_CRS = "EPSG:4269"

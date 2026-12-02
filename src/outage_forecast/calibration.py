@@ -29,6 +29,7 @@ import numpy as np
 
 from .alerts import epoch
 from .evaluation import mae_difference
+from .provenance import binding
 from .warehouse import build
 
 PROTOCOL = {'fit': ['2025-06-01', '2025-09-01'], 'evaluate': ['2025-09-01', '2026-01-01'], 'cutoff': '2025-09-01',
@@ -88,19 +89,38 @@ def reliability(p: np.ndarray, y: np.ndarray, bins: int = PROTOCOL['bins']) -> l
     return out
 
 
-def load_cases(input_dir: Path, predictions: Path) -> dict:
-    """Scorable cases (one cohort) with the predicted share and risk, the truth and its publication time."""
+CASE_COLUMNS = ('task', 'issue_s', 'target_s', 'published_s', 'x0', 'k', 'true_risk', 'predicted_x', 'predicted_risk')
+
+
+def _cases(rows) -> dict:
+    cols = list(zip(*rows)) if rows else [[] for _ in CASE_COLUMNS]
+    out = {n: np.asarray(c, dtype=object if n == 'task' else float) for n, c in zip(CASE_COLUMNS, cols)}
+    out['event'] = (out['true_risk'] >= 0.5).astype(float)
+    return out
+
+
+def load_cases(input_dir: Path, predictions: Path, protocol: dict = PROTOCOL) -> dict:
+    """Scorable cases (one cohort, final truth) with the predicted share and risk, the truth and its publication time;
+    under 'fit', the cases the map may be fitted on, labelled as known at the cut-off (gold.labels_as_of): a revision
+    published after the cut-off can change neither a fit label nor which cases are fitted."""
     con = build(input_dir, predictions=predictions)
     rows = con.execute("""
         SELECT c.task, c.issue_s, c.target_s, c.truth_published_s, c.x0, c.k, c.true_risk,
                p.predicted_x, p.predicted_risk
         FROM gold.score_cohort c JOIN silver.predictions p USING (task, arch, county, issue_s, target_s)
         ORDER BY c.task, c.issue_s, c.county, c.arch, c.target_s""").fetchall()
+    cut = epoch(protocol['cutoff'])
+    fit_rows = con.execute(f"""
+        SELECT l.task, l.issue_s, l.target_s, l.truth_published_s, a.x0, a.k, risk(l.truth_x, a.x0, a.k),
+               p.predicted_x, p.predicted_risk
+        FROM gold.labels_as_of({float(cut)!r}::DOUBLE) l
+        JOIN silver.predictions p USING (task, arch, county, issue_s, target_s)
+        JOIN ref.architectures a USING (arch)
+        WHERE isfinite(l.truth_x) AND l.truth_x BETWEEN 0 AND 1 AND l.target_s < {float(cut)!r}
+        ORDER BY l.task, l.issue_s, l.county, l.arch, l.target_s""").fetchall()
     con.close()
-    names = ('task', 'issue_s', 'target_s', 'published_s', 'x0', 'k', 'true_risk', 'predicted_x', 'predicted_risk')
-    cols = list(zip(*rows)) if rows else [[] for _ in names]
-    out = {n: np.asarray(c, dtype=object if n == 'task' else float) for n, c in zip(names, cols)}
-    out['event'] = (out['true_risk'] >= 0.5).astype(float)
+    out = _cases(rows)
+    out['fit'] = _cases(fit_rows)
     return out
 
 
@@ -123,14 +143,16 @@ def _day_sums(issue_s: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, np.n
 
 
 def analyse(input_dir: Path, predictions: Path, name: str = 'model', protocol: dict = PROTOCOL) -> dict:
-    cases = load_cases(input_dir, predictions)
+    cases = load_cases(input_dir, predictions, protocol)
+    fc = cases['fit']
     p = protocol['primary']
-    out = {'model': name, 'predictions': Path(predictions).name, 'protocol': protocol, 'tasks': {}}
+    out = {'model': name, 'predictions': Path(predictions).name, 'protocol': protocol,
+           'binding': binding(input_dir, predictions, protocol), 'tasks': {}}
     for task in ('A', 'B'):
-        t = cases['task'] == task
-        f, e = t & fit_mask(cases, protocol), t & eval_mask(cases, protocol)
+        f = (fc['task'] == task) & fit_mask(fc, protocol)
+        e = (cases['task'] == task) & eval_mask(cases, protocol)
+        params = fit(margin(fc['predicted_x'], fc['x0'], fc['k'])[f], fc['event'][f], protocol['ridge'])
         z = margin(cases['predicted_x'], cases['x0'], cases['k'])
-        params = fit(z[f], cases['event'][f], protocol['ridge'])
         y, raw, cal = cases['event'][e], cases['predicted_risk'][e], predict(params, z[e])
         sq_cal, n = _day_sums(cases['issue_s'][e], (cal - y) ** 2)
         sq_raw, _ = _day_sums(cases['issue_s'][e], (raw - y) ** 2)
@@ -139,7 +161,7 @@ def analyse(input_dir: Path, predictions: Path, name: str = 'model', protocol: d
         ll_cal, _ = _day_sums(cases['issue_s'][e], ll(cal))
         ll_raw, _ = _day_sums(cases['issue_s'][e], ll(raw))
         out['tasks'][task] = {
-            'params': params, 'fit_cases': int(f.sum()), 'fit_event_rate': float(cases['event'][f].mean()),
+            'params': params, 'fit_cases': int(f.sum()), 'fit_event_rate': float(fc['event'][f].mean()),
             'evaluate_cases': int(e.sum()), 'evaluate_issue_days': len(n), 'evaluate_event_rate': float(y.mean()),
             'brier': {'challenge_risk': brier(raw, y), 'p_event': brier(cal, y)},
             'log_loss': {'challenge_risk': log_loss(raw, y, clip), 'p_event': log_loss(cal, y, clip)},

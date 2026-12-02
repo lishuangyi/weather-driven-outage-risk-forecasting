@@ -14,7 +14,6 @@ from pathlib import Path
 
 import polars as pl
 
-
 REQUIRED = {
     "year", "variable", "level", "units", "model_run_utc", "forecast_hour",
     "source_object_keys", "chunk_ids_used",
@@ -85,7 +84,7 @@ def derive(inputs: list[Path], plan_out: Path, inventory_out: Path) -> dict[str,
         except KeyError as error:
             raise ValueError(f"no verified Zarr metadata contract for {variable}") from error
         variable_key = (variable, level)
-        spec = variables.setdefault(variable_key, {
+        variables.setdefault(variable_key, {
             "variable": variable, "level": level, "units": row["units"] or "unknown",
             "shape": f"[{native_steps},1059,1799]", "chunks": f"[{native_steps},150,150]",
             "dtype": dtype, "fill_value": fill_value,

@@ -1,0 +1,122 @@
+{
+  "description": "In-sample route diagnostic of the re-fitted vs the frozen v1 ensemble on one input year (default 2024, a training year of both): the actual inference path of every request, then scores, persistence and risk-side flips per route and",
+  "input_dir": "input_2024_full",
+  "dropped_input": "weather",
+  "predictions_sha256": {
+    "frozen": "f3c4596337f4108a244e997cc7fee28f64e64d0ab5e15f0d340eda0ef0d4f3f5",
+    "refit": "b5d561d48fe88962c3ffe92b68295a25b4414e9f74ff800f6652167c54ea38ce"
+  },
+  "tasks": {
+    "A": {
+      "all": {
+        "cases": 301372,
+        "positives": 25742,
+        "score_refit": 54.19658407775931,
+        "score_frozen": 53.93335169283646,
+        "score_persistence": 49.751301211404986,
+        "risk_side_flips": 598,
+        "mean_abs_drisk": 0.004140952247771201
+      },
+      "by_route": {
+        "no_weather": {
+          "cases": 301372,
+          "positives": 25742,
+          "score_refit": 54.19658407775931,
+          "score_frozen": 53.93335169283646,
+          "score_persistence": 49.751301211404986,
+          "risk_side_flips": 598,
+          "mean_abs_drisk": 0.004140952247771201
+        }
+      },
+      "by_lead_band": {
+        "60-360 min": {
+          "cases": 37268,
+          "positives": 3127,
+          "score_refit": 76.05993636616614,
+          "score_frozen": 75.82208410456911,
+          "score_persistence": 74.07274592434136,
+          "risk_side_flips": 206,
+          "mean_abs_drisk": 0.006780860297250892
+        },
+        "420-1440 min": {
+          "cases": 113612,
+          "positives": 9744,
+          "score_refit": 57.21847009929647,
+          "score_frozen": 57.298921700446556,
+          "score_persistence": 54.65886784143853,
+          "risk_side_flips": 228,
+          "mean_abs_drisk": 0.004005312893126655
+        },
+        "1500-2880 min": {
+          "cases": 150492,
+          "positives": 12871,
+          "score_refit": 45.8940682184221,
+          "score_frozen": 45.39967552063931,
+          "score_persistence": 41.61916123986104,
+          "risk_side_flips": 164,
+          "mean_abs_drisk": 0.003589601778456335
+        }
+      }
+    },
+    "B": {
+      "all": {
+        "cases": 1851524,
+        "positives": 157677,
+        "score_refit": 73.73766280977647,
+        "score_frozen": 73.83394586456585,
+        "score_persistence": 69.55900894152532,
+        "risk_side_flips": 10168,
+        "mean_abs_drisk": 0.006661732449393424
+      },
+      "by_route": {
+        "main": {
+          "cases": 1851524,
+          "positives": 157677,
+          "score_refit": 73.73766280977647,
+          "score_frozen": 73.83394586456585,
+          "score_persistence": 69.55900894152532,
+          "risk_side_flips": 10168,
+          "mean_abs_drisk": 0.006661732449393424
+        }
+      },
+      "by_lead_band": {
+        "5-10 min": {
+          "cases": 51416,
+          "positives": 4446,
+          "score_refit": 100.0,
+          "score_frozen": 100.0,
+          "score_persistence": 100.0,
+          "risk_side_flips": 0,
+          "mean_abs_drisk": 0.0
+        },
+        "15-60 min": {
+          "cases": 256872,
+          "positives": 21786,
+          "score_refit": 88.37658268420519,
+          "score_frozen": 88.37527400637752,
+          "score_persistence": 87.0768161797064,
+          "risk_side_flips": 1833,
+          "mean_abs_drisk": 0.007659288858690496
+        },
+        "75-180 min": {
+          "cases": 566224,
+          "positives": 47440,
+          "score_refit": 75.41924031517905,
+          "score_frozen": 75.37418671056022,
+          "score_persistence": 71.87130216912416,
+          "risk_side_flips": 3262,
+          "mean_abs_drisk": 0.0064184527574790646
+        },
+        "195-360 min": {
+          "cases": 874116,
+          "positives": 75345,
+          "score_refit": 66.01214818687446,
+          "score_frozen": 66.24003128449237,
+          "score_persistence": 61.79609685853467,
+          "risk_side_flips": 4387,
+          "mean_abs_drisk": 0.006867170692151836
+        }
+      }
+    }
+  }
+}

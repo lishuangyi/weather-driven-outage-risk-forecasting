@@ -4,19 +4,32 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Forecasts the share of customers without power in five US counties, 48 hours ahead (hourly) and 6 hours ahead
-(every 5 minutes). Each forecast is then mapped to a grid-supply risk score for four AI data-center power
-architectures. All inputs are public: EAGLE-I outage records and NOAA HRRR weather forecasts and MRMS radar.
+Forecasts the share of customers without power in five US counties, 48 hours ahead (hourly, Task A) and 6 hours
+ahead (every 5 minutes, Task B), and maps each forecast to a grid-supply risk score for four AI data-center power
+architectures. All inputs are public: EAGLE-I outage records, NOAA HRRR weather forecasts and MRMS radar.
 
-- **Point-in-time features.** A forecast issued at time T reads only data published by T. Tests enforce this by
-  changing all later data.
-- **Two implementations of the data layer.** Python (polars) for inference and DuckDB SQL (bronze → silver → gold)
-  for features, labels, quality checks and scoring. Parity tests show that both give the same results.
-- **Frozen ensemble.** GRU history network and XGBoost Tweedie trees, with fallback models when radar, weather or
-  outage history is missing.
-- **Reproducible.** Pinned dependencies, SHA-256-checked release artifacts, offline CPU inference and CI.
+Local scores with the challenge formula (pooled over counties, architectures, issues and leads; not certified by the
+organisers), next to persistence, which holds the latest observation, on the same requests:
 
-## Quick start
+<!-- run-report:benchmarks -->
+| Model | Data window | Role of the window in development | Task A model / persistence | Task B model / persistence |
+|---|---|---|---:|---:|
+| Frozen ensemble | 2022–2024 | training | — | — |
+| Frozen ensemble | 2025-06-01 to 2025-08-31 | member and weight selection | 54.45 / 38.69 | 75.13 / 65.88 |
+| Frozen ensemble | the other 9 months of 2025 | retrospective; January–May informed one fallback decision¹ | 55.00 / 46.92 | 72.75 / 66.59 |
+| Reference trainer² | 2024 | chronological test (fit 2022–2023, selection on 2023) | 55.01 / 49.75 | 72.54 / 69.56 |
+| Reference trainer² | all of 2025 | retrospective (fit 2022–2024) | 44.30 / 43.92 | 68.87 / 66.33 |
+<!-- /run-report:benchmarks -->
+
+¹ January–May 2025 informed one decision: we rejected a fallback-routing change because of its January–May score.
+² One XGBoost model per task, trained from scratch on the SQL training table ([TRAINING.md](docs/TRAINING.md)). It
+loses to persistence on Task A in January–February 2025, during the multi-day Los Angeles wildfire outages; its
+Task A margin over persistence for the year, +0.4, has a 95 % interval of [−3.4, +3.9]. Event-state features for
+such multi-day events are the first planned experiment ([docs/ROADMAP.md](docs/ROADMAP.md)).
+
+![System overview: public archives, data pipeline, input tables, inference, DuckDB warehouse, reference trainer, evaluation](docs/assets/diagram-system-overview.png)
+
+## Quick start (CPU)
 
 Requires Python 3.12 on Linux or WSL. Release assets are downloaded over HTTPS (or with the GitHub CLI when it is
 installed) and checked against the SHA-256 in `artifacts/release_v1.0.0.json`.
@@ -31,61 +44,36 @@ make predict          # out/predictions.csv: 618,240 forecasts, about 1 min on C
 make warehouse        # out/warehouse.duckdb: features, labels, quality checks, scores
 ```
 
-## System overview
+Three entry points:
 
-![System overview: public archives, data pipeline, input tables, inference, DuckDB warehouse, reference trainer, evaluation](docs/assets/diagram-system-overview.png)
+- **Frozen inference** (`make predict`, `infer.py`): the v1.0.0 ensemble, a GRU history network and XGBoost Tweedie
+  trees with fallbacks for missing radar, weather or outage history ([docs/MODEL.md](docs/MODEL.md),
+  [docs/MISSING_INPUTS.md](docs/MISSING_INPUTS.md)). Its outputs are reproducible from the released weights; the
+  experiment code that trained it is not included.
+- **Re-fit of the v1 ensemble** (`make refit`, GPU): rebuilds all 14 members from the public 2022–2024 inputs with
+  the recovered recipes and writes `configs/inference_refit_v1.json` (inputs: `download_artifacts.py training
+  training-40c`). Repeated builds, including a cold run from a fresh clone, gave byte-identical models on one
+  machine. Its outputs differ from the frozen weights (the training-time weather was not recovered); in a
+  retrospective 2025 replay it scores 54.56 / 73.51 against 54.88 / 73.44 for the frozen ensemble, whose members and
+  weights it inherits ([docs/REPRODUCTION.md](docs/REPRODUCTION.md)).
+- **Training from scratch** (`make train`): the reference trainer, one XGBoost model per task on the SQL training
+  table ([docs/TRAINING.md](docs/TRAINING.md)).
 
-The data pipeline turns the public archives into five county-level input tables. Each row keeps the time it became
-available. Two paths read these tables:
+## What the repository shows
 
-- **Inference** runs the frozen ensemble and writes forecasts.
-- **The DuckDB warehouse** builds point-in-time features and labels. Its training table feeds the reference trainer.
-
-Both prediction paths are scored by the same SQL metric against the same truth and a persistence baseline.
-
-## Model
-
-Both tasks share one core: a GRU over the last 7 days of outages, and a joint XGBoost feature tree over outage
-history, weather forecasts and radar.
-
-![Shared core: GRU history network and joint feature tree](docs/assets/diagram-shared-core.png)
-
-<details>
-<summary><b>Task A</b>: three members, 48 hourly forecasts</summary>
-
-![Task A: GRU, joint feature tree and Q95 tail member](docs/assets/diagram-task-a.png)
-</details>
-
-<details>
-<summary><b>Task B</b>: two members on the 15-minute grid, held to 5-minute outputs</summary>
-
-![Task B: joint Tweedie tree and GRU on a 15-minute grid](docs/assets/diagram-task-b.png)
-</details>
-
-Features, members and design choices are in [docs/MODEL.md](docs/MODEL.md). The fallback routes are in
-[docs/MISSING_INPUTS.md](docs/MISSING_INPUTS.md).
+- **Point-in-time features.** A forecast issued at time T reads only data published by T; tests change all later
+  data and check that earlier forecasts stay identical. Training labels at a cut-off C use only revisions published
+  before C ([docs/TEMPORAL_CORRECTNESS.md](docs/TEMPORAL_CORRECTNESS.md)).
+- **A second, SQL implementation of the data layer.** DuckDB (bronze → silver → gold) builds features, labels,
+  quality checks and the metric. Parity tests show that it matches the Python code on the 30 outage-history
+  features, the labels and the scores. The reference trainer's weather and radar features are defined in SQL only.
+- **Checked evaluation.** One cohort for model and persistence, prediction files checked against the request set
+  and the risk mapping, paired block-bootstrap intervals, and generated tables bound to a versioned run report.
 
 ## Benchmarks
 
-These are local scores with the challenge formula: 100 × (0.75 × normalised AUPRC + 0.25 × (1 − MAE)) on the risk
-scale, pooled over counties, architectures, issues and leads. They are not certified by the organisers. Persistence
-holds the latest observation. Both are scored on one cohort: the requests with available truth (84–86 % of 2025; only
-25–33 % for Rockingham, whose outage feed has long gaps).
-
-<!-- run-report:benchmarks -->
-| Model | Data window | Role of the window in development | Task A model / persistence | Task B model / persistence |
-|---|---|---|---:|---:|
-| Frozen ensemble | 2022–2024 | training | — | — |
-| Frozen ensemble | 2025-06-01 to 2025-08-31 | member and weight selection | 54.45 / 38.69 | 75.13 / 65.88 |
-| Frozen ensemble | the other 9 months of 2025 | retrospective; January–May informed one fallback decision¹ | 55.00 / 46.92 | 72.75 / 66.59 |
-| Reference trainer² | 2024 | chronological test (fit 2022–2023, selection on 2023) | 55.01 / 49.75 | 72.54 / 69.56 |
-| Reference trainer² | all of 2025 | retrospective (fit 2022–2024) | 44.30 / 43.92 | 68.87 / 66.33 |
-<!-- /run-report:benchmarks -->
-
-¹ January–May 2025 informed one decision: we rejected a fallback-routing change because of its January–May score.
-² One XGBoost model per task, trained from scratch on the SQL training table ([TRAINING.md](docs/TRAINING.md)). It
-loses to persistence on Task A in January–February 2025, during the multi-day Los Angeles wildfire outages. The
-frozen ensemble's event features and GRU are built for exactly such events.
+The score is 100 × (0.75 × normalised AUPRC + 0.25 × (1 − MAE)) on the risk scale. The cohort is the requests with
+available truth: 84–86 % of 2025, and only 25–33 % for Rockingham, whose outage feed has long gaps.
 
 Scores come from the full-year 2025 inputs, with windows defined by UTC issue time. On the June–August package used by
 `make predict`, truth ends on 31 August, and the same forecasts score 54.52 / 38.82 and 75.13 / 65.88. All
@@ -113,10 +101,11 @@ The reference model's Task A interval includes zero, so it cannot be told apart 
 
 - **Event probability.** A separate calibrated event probability improves the Brier score of Task A. It does not
   improve Task B.
-- **Alert replay.** At 4 alerts per county per 30 days, the model's alerts are right more often than those of
-  persistence or a gust score. It does not find clearly more new outages.
+- **Fixed-threshold alert replay.** With summer cutoffs for a nominal 4 alerts per county per 30 days, the model and
+  persistence each issued 2.7 in autumn. At that volume the model's alerts are right more often than persistence's,
+  but its recall of new outages is not distinguishably higher (+4.3 points, 95 % interval [−0.5, +8.8]).
 
-Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-alert-budget).
+Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-fixed-threshold-alert-replay).
 
 ## Usage
 
@@ -127,7 +116,7 @@ Details are in [RESULTS.md §11](docs/RESULTS.md#11-event-probability-and-alert-
 | Run an analysis query | `python -m outage_forecast.warehouse query sql/analysis/model_vs_persistence.sql` |
 | Train the reference model | `python scripts/download_artifacts.py training full-2025 && make train` |
 | Confidence interval vs persistence | `python -m outage_forecast.evaluation --input-dir <dir> --predictions <file.csv>` |
-| Event probability and alert-budget replay | `make calibration alerts` (needs the full-year 2025 inputs and predictions) |
+| Event probability and fixed-threshold alert replay | `make calibration alerts` (needs the full-year 2025 inputs and predictions) |
 | Versioned run report of the benchmarks | `make report` (evaluations in `configs/benchmark.json`; tables in the docs are generated from it) |
 | Demo with a summary page | `make demo` (see [docs/DEMO.md](docs/DEMO.md)) |
 | Rebuild the inputs from public archives | `bash data_pipeline/build_inputs.sh --start 2025-06-01 --end 2025-09-01` (see [docs/DATA.md](docs/DATA.md)) |
@@ -148,13 +137,17 @@ On every push, GitHub Actions installs the CPU environment and runs these steps:
    - no lookahead: later data leaves earlier forecasts and the SQL history, weather and radar features unchanged;
    - input validation;
    - atomic warehouse builds with a quality gate;
-   - prediction files: duplicate, missing and extra keys or invalid values rejected; one cohort per score;
+   - prediction files: duplicate, missing and extra keys, invalid values, a `predicted_x` that differs between
+     architectures and a risk that does not follow the architecture mapping are rejected; one cohort per score;
+   - official MCC values and request counties checked against the configuration;
    - SQL against Python parity for the 30 history features, the labels and the scores;
    - the metric against scikit-learn;
-   - the reference trainer's NULL handling, purging and output format;
+   - training labels as of a cut-off: later corrections, blank revisions and new 5-minute records leave the
+     training set unchanged; the reference trainer's NULL handling and output format;
    - the event probability (fitted map, fit cut-off) and the alert replay (onset rules, budget ties, one-to-one
      matching, alerts unchanged by later truth);
-   - the run report on the fixture, and that every benchmark table in the docs matches the committed report.
+   - the run report on the fixture, that every benchmark table in the docs matches the committed report, and that
+     an analysis is rejected when its predictions or inputs were replaced after it ran.
 
 Two checks need local data and are skipped in CI: full-window parity (June–August 2025) and the reference training run.
 
@@ -194,5 +187,19 @@ This project started as my entry to Huawei TechArena 2026 (Topic 2, Challenge 2)
 cleaned-up version, and no challenge materials are included. Code and models are by
 [@lishuangyi](https://github.com/lishuangyi).
 
-Data: EAGLE-I (ORNL, CC BY 4.0), NOAA HRRR and MRMS (public domain), US Census TIGER/Line (public domain). See
-[DATA_LICENSES.csv](DATA_LICENSES.csv). The code is licensed under the [MIT licence](LICENSE).
+### Data sources
+
+Every input is public. The released inputs and models are derived from these sources:
+
+| Source | Provider and licence | Used for | In the release assets |
+|---|---|---|---|
+| [EAGLE-I county outage records v4](https://doi.org/10.6084/m9.figshare.24237376) | Oak Ridge National Laboratory, CC BY 4.0 (© ORNL) | outage history and truth | aggregated to county × 15-minute counts (input directories; `training-40c` for 40 counties) |
+| [NOAA HRRR](https://mesowest.utah.edu/html/hrrr/) (HRRR-Zarr archive, `s3://hrrrzarr`) | NOAA / University of Utah, public domain | weather forecasts | county-polygon statistics of 14 variables |
+| [NOAA MRMS](https://registry.opendata.aws/noaa-mrms-pds/) composite reflectivity (`s3://noaa-mrms-pds`) | NOAA, public domain | radar exposure | county frame statistics every 10 minutes |
+| [US Census TIGER/Line 2025 counties](https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/) | US Census Bureau, public domain | county polygons | not shipped; used to aggregate the grids |
+| Customer denominators (40 counties) | recorded constants of this project (`configs/inference.json`) | outage share | `mcc` tables of the input directories and `training-40c` |
+
+Changes to EAGLE-I: aggregation to county × 15-minute counts, deduplication, selection of counties and years,
+Parquet conversion; values otherwise unchanged. The `training-40c` archive carries a `NOTICE.md` with the same
+credits. Details: [docs/DATA.md](docs/DATA.md) and [DATA_LICENSES.csv](DATA_LICENSES.csv). The code is licensed
+under the [MIT licence](LICENSE).

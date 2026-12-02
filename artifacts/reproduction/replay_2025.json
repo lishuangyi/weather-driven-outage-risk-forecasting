@@ -1,0 +1,279 @@
+{
+  "input_manifest_sha256": "6dd7644a471f5305445c44f1f426fe2e6f5903dfa772a88a04582ea438799953",
+  "refit": {
+    "file": "refit.csv",
+    "sha256": "fbbc399fec17b1e6d912eb7b087b7c25989fdcb6b407cc9aa68ae54efd2ff146"
+  },
+  "frozen": {
+    "file": "frozen.csv",
+    "sha256": "f04240b56d6d40734c47f8917d99f184595423e20afc8bfb055f98fc6e6d82b8"
+  },
+  "bootstrap": {
+    "block_days": 7,
+    "reps": 2000,
+    "seed": 0
+  },
+  "windows": {
+    "2025 full year": {
+      "A": {
+        "cases": 294092,
+        "issue_days": 365,
+        "cohort_sha256": "1ab762bcde40c809903d09c6f39989eb11f75cc7e5d688329372d0a5b30452cc",
+        "score": {
+          "refit": 54.557150988048576,
+          "frozen": 54.88028757660769,
+          "persistence": 43.921871809268524
+        },
+        "refit - frozen": {
+          "estimate": -0.323136588559116,
+          "ci95": [
+            -0.680999171755618,
+            0.02472614955763709
+          ],
+          "bootstrap_sd": 0.1785081214418791,
+          "excludes_zero": false,
+          "reps": 2000
+        },
+        "refit - persistence": {
+          "estimate": 10.635279178780053,
+          "ci95": [
+            5.086896237705918,
+            15.719187497719286
+          ],
+          "bootstrap_sd": 2.648037982170046,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "frozen - persistence": {
+          "estimate": 10.958415767339169,
+          "ci95": [
+            5.4737191097279325,
+            15.904354954808296
+          ],
+          "bootstrap_sd": 2.6163401315330335,
+          "excludes_zero": true,
+          "reps": 2000
+        }
+      },
+      "B": {
+        "cases": 1809572,
+        "issue_days": 365,
+        "cohort_sha256": "f500be802d6ab300e1e0b391bbea88e2771549a49beb3e25df8b992b4f931158",
+        "score": {
+          "refit": 73.51163123005036,
+          "frozen": 73.44357398439811,
+          "persistence": 66.32716453340765
+        },
+        "refit - frozen": {
+          "estimate": 0.06805724565224125,
+          "ci95": [
+            -0.07293692821549377,
+            0.25903447380577393
+          ],
+          "bootstrap_sd": 0.08459263388856438,
+          "excludes_zero": false,
+          "reps": 2000
+        },
+        "refit - persistence": {
+          "estimate": 7.184466696642701,
+          "ci95": [
+            5.277260269349565,
+            9.070165023926672
+          ],
+          "bootstrap_sd": 0.9884321702005786,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "frozen - persistence": {
+          "estimate": 7.11640945099046,
+          "ci95": [
+            5.2400000934786535,
+            8.986026283324344
+          ],
+          "bootstrap_sd": 0.9718203189764362,
+          "excludes_zero": true,
+          "reps": 2000
+        }
+      }
+    },
+    "June-August 2025 (selection window of v1.0.0)": {
+      "A": {
+        "cases": 76004,
+        "issue_days": 92,
+        "cohort_sha256": "3d440f8d1b6b1ddce40514b472a3a322c7706c4535eb8181ad2afdbf881e43a9",
+        "score": {
+          "refit": 54.06356991223866,
+          "frozen": 54.44755051378578,
+          "persistence": 38.69001401894139
+        },
+        "refit - frozen": {
+          "estimate": -0.38398060154711544,
+          "ci95": [
+            -1.1497010369110572,
+            0.4097231415881056
+          ],
+          "bootstrap_sd": 0.4180740701687312,
+          "excludes_zero": false,
+          "reps": 2000
+        },
+        "refit - persistence": {
+          "estimate": 15.373555893297272,
+          "ci95": [
+            9.267339620166624,
+            22.28022232386727
+          ],
+          "bootstrap_sd": 3.3765404010039437,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "frozen - persistence": {
+          "estimate": 15.757536494844388,
+          "ci95": [
+            10.044129209868153,
+            22.32007344973172
+          ],
+          "bootstrap_sd": 3.2155565358998603,
+          "excludes_zero": true,
+          "reps": 2000
+        }
+      },
+      "B": {
+        "cases": 468552,
+        "issue_days": 92,
+        "cohort_sha256": "d568550d8f6c01f87b2136565b30ee59864b58bb26d47772b38c49e0694b0675",
+        "score": {
+          "refit": 75.3002662969036,
+          "frozen": 75.13421895123962,
+          "persistence": 65.87770623683905
+        },
+        "refit - frozen": {
+          "estimate": 0.1660473456639835,
+          "ci95": [
+            -0.003442462560500202,
+            0.2982209230300251
+          ],
+          "bootstrap_sd": 0.07802114435997376,
+          "excludes_zero": false,
+          "reps": 2000
+        },
+        "refit - persistence": {
+          "estimate": 9.422560060064555,
+          "ci95": [
+            7.010621989376265,
+            11.897482252814932
+          ],
+          "bootstrap_sd": 1.2445100730623242,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "frozen - persistence": {
+          "estimate": 9.256512714400571,
+          "ci95": [
+            6.812782849403915,
+            11.743870636869014
+          ],
+          "bootstrap_sd": 1.2625783401296413,
+          "excludes_zero": true,
+          "reps": 2000
+        }
+      }
+    },
+    "other 9 months of 2025": {
+      "A": {
+        "cases": 218088,
+        "issue_days": 273,
+        "cohort_sha256": "9e3e75e985053b3489e410065e170d11e61dcfe44c9a95b7d1b55325b038b777",
+        "score": {
+          "refit": 54.670436925978485,
+          "frozen": 54.995123850066605,
+          "persistence": 46.91866582969243
+        },
+        "refit - frozen": {
+          "estimate": -0.3246869240881196,
+          "ci95": [
+            -0.6700450337257322,
+            -0.012239217614025796
+          ],
+          "bootstrap_sd": 0.17301071212462632,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "refit - persistence": {
+          "estimate": 7.751771096286056,
+          "ci95": [
+            1.0711794378192998,
+            13.557451697635882
+          ],
+          "bootstrap_sd": 3.261877906570458,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "frozen - persistence": {
+          "estimate": 8.076458020374176,
+          "ci95": [
+            1.4391973951456996,
+            13.949164447383788
+          ],
+          "bootstrap_sd": 3.251833761056439,
+          "excludes_zero": true,
+          "reps": 2000
+        }
+      },
+      "B": {
+        "cases": 1341020,
+        "issue_days": 273,
+        "cohort_sha256": "98ef72847c977343b3f1c8f51b56c4cb84921d27958a85f8f23f53a57c1054a1",
+        "score": {
+          "refit": 72.76899816310178,
+          "frozen": 72.75233174657718,
+          "persistence": 66.5898411749999
+        },
+        "refit - frozen": {
+          "estimate": 0.016666416524600436,
+          "ci95": [
+            -0.1806553498931301,
+            0.27302756269607814
+          ],
+          "bootstrap_sd": 0.11372641035243258,
+          "excludes_zero": false,
+          "reps": 2000
+        },
+        "refit - persistence": {
+          "estimate": 6.17915698810188,
+          "ci95": [
+            4.356334413485968,
+            7.8404642187904
+          ],
+          "bootstrap_sd": 0.9242157329190425,
+          "excludes_zero": true,
+          "reps": 2000
+        },
+        "frozen - persistence": {
+          "estimate": 6.16249057157728,
+          "ci95": [
+            4.365916276855442,
+            7.774728416870045
+          ],
+          "bootstrap_sd": 0.893322201822142,
+          "excludes_zero": true,
+          "reps": 2000
+        }
+      }
+    }
+  },
+  "locked_commit": "10b9626",
+  "predictions": {
+    "frozen": {
+      "config": "configs/inference.json",
+      "sha256": "f04240b56d6d40734c47f8917d99f184595423e20afc8bfb055f98fc6e6d82b8",
+      "infer_seconds": 104.8
+    },
+    "refit": {
+      "config": "configs/inference_refit_v1.json",
+      "sha256": "fbbc399fec17b1e6d912eb7b087b7c25989fdcb6b407cc9aa68ae54efd2ff146",
+      "infer_seconds": 99.9
+    },
+    "note": "infer.py on data/inputs/input_2025_full, device cuda; the frozen file is byte-identical to an earlier frozen run on the same input"
+  },
+  "role": "retrospective reproduction audit, pre-registered in configs/reproduction.json (replay_2025); run once; nothing was selected or changed from it"
+}

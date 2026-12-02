@@ -1,0 +1,111 @@
+{
+  "description": "Member outputs of the locked re-fit vs the frozen v1.0.0 weights on the 2024 panel (a training year: functional regression, not generalization evidence). 40 counties, rows kept by each member's training filter. Own scale before clipping and blending; risk = the four architecture risks. Diagnostics, not gates (configs/reproduction.json, goal).",
+  "lock_commit": "2dbbc78",
+  "members": {
+    "task_a_event_tree": {
+      "panel_year": 2024,
+      "rows": 499493,
+      "model_sha256": "909619f7fba2ff0400ae35fa7e2ea5c1f1449390ab29abc332ff0ba8d3d5cc5b",
+      "frozen_sha256": "e5a706ffed5b33aadb69ba1240d0f2c536ab687ecb8c0f6e3c9d66279ae912ac",
+      "scale": "proportion",
+      "max_abs_d": 0.014490869522094729,
+      "p99_abs_d": 0.001444481773376466,
+      "mean_abs_d": 9.19203421505058e-05,
+      "correlation": 0.995532452501187,
+      "max_abs_drisk": 0.8012221282415521,
+      "p99_abs_drisk": 0.21695894368836335,
+      "rows_risk_side_flip": 23307,
+      "within_member_gates": false
+    },
+    "task_a_gru": {
+      "panel_year": 2024,
+      "labelled_steps": 499493,
+      "mean_abs_d": 1.3686317652330923e-05,
+      "p99_abs_d": 0.00030246093869209384,
+      "max_abs_d": 0.0075113773345947266,
+      "correlation": 0.9999706779563722,
+      "weights_sha256": "8818a75236742ef6522c247781dfda91242f373d6edee8760c10ddc1bd9f7774"
+    },
+    "task_a_joint_tree": {
+      "panel_year": 2024,
+      "rows": 499493,
+      "model_sha256": "426f8c4e4db526554880630dc5fd65eb5e22254530c99fe62edffaf1bd8e3320",
+      "frozen_sha256": "e9c540cc18c6cf43618569e4bd53d1d393c21c23b3dc76b6102a60abaa505cb7",
+      "scale": "proportion",
+      "max_abs_d": 0.01531645965576172,
+      "p99_abs_d": 0.0014018218231201184,
+      "mean_abs_d": 9.09425898435023e-05,
+      "correlation": 0.9956784798096233,
+      "max_abs_drisk": 0.9063016012877925,
+      "p99_abs_drisk": 0.211447035291207,
+      "rows_risk_side_flip": 23049,
+      "within_member_gates": false
+    },
+    "task_a_no_history": {
+      "panel_year": 2024,
+      "rows": 499493,
+      "model_sha256": "e1084d8f8fd6ef3d0919a971cf28849e97e406222383a83c99d2a890da65f4b1",
+      "frozen_sha256": "ebf44d353c5bf58ea6c99eeb7ba3412357fabb7a8f9161f6f60ede2dc9b84625",
+      "scale": "proportion",
+      "max_abs_d": 0.009065530300140382,
+      "p99_abs_d": 0.0008687408447265633,
+      "mean_abs_d": 6.730868571017404e-05,
+      "correlation": 0.9956391888645867,
+      "max_abs_drisk": 0.7888653305804623,
+      "p99_abs_drisk": 0.1810422684762593,
+      "rows_risk_side_flip": 24880,
+      "within_member_gates": false
+    },
+    "task_a_no_weather": {
+      "panel_year": 2024,
+      "rows": 499493,
+      "model_sha256": "34b250228361aa8a5aa8ca1768a1b03375b07b0613cd3f5febd8a8a55a882524",
+      "frozen_sha256": "71a07fc93b4eb0adca2bcc83bc4e5e8cc9f1f021636feee1a24427fc90b2dac2",
+      "scale": "proportion",
+      "max_abs_d": 1.1439315330697755,
+      "p99_abs_d": 0.002864465081067655,
+      "mean_abs_d": 0.00024136946612619766,
+      "correlation": 0.9828025495004992,
+      "max_abs_drisk": 0.9829796929681693,
+      "p99_abs_drisk": 0.1204021633053895,
+      "rows_risk_side_flip": 6786,
+      "within_member_gates": false
+    },
+    "task_a_q95": {
+      "panel_year": 2024,
+      "rows": 499493,
+      "model_sha256": "96e75464e564316adaaaf5b83edecc1375833b5f0caa5be3b02a5541bea4cd25",
+      "frozen_sha256": "d0d7378074c2c74c50733ecefd7d6f4e26febfba6762c6dae7cf00185f851168",
+      "scale": "probability",
+      "max_abs_d": 0.26041415333747864,
+      "p99_abs_d": 0.0729209673404694,
+      "mean_abs_d": 0.011289874844926918,
+      "correlation": 0.9957395442921712,
+      "within_member_gates": false
+    },
+    "task_b_gru": {
+      "panel_year": 2024,
+      "labelled_steps": 1056812,
+      "mean_abs_d": 0.00011475805804079502,
+      "p99_abs_d": 0.0014890268445014974,
+      "max_abs_d": 0.1301535964012146,
+      "correlation": 0.9993939558001963,
+      "weights_sha256": "dd2a7f649b1c5122995eed7c20d167cd9a9199da4b569461c79b2ce5ff380f70"
+    },
+    "task_b_joint_tree": {
+      "panel_year": 2024,
+      "rows": 1056812,
+      "model_sha256": "fdbcfa3d6abb899eb8ac2e68ed8ebd617973cd76c67949beac553e2da34461e9",
+      "frozen_sha256": "f07adc166496086072125ec982043cb21317ac262c5bf1dd3c17afed9b9e80ea",
+      "scale": "proportion",
+      "max_abs_d": 0.01150168228149414,
+      "p99_abs_d": 0.0009321522903442383,
+      "mean_abs_d": 6.062786890924923e-05,
+      "correlation": 0.9983332807842625,
+      "max_abs_drisk": 0.7772903634721754,
+      "p99_abs_drisk": 0.15450319546938407,
+      "rows_risk_side_flip": 32272,
+      "within_member_gates": false
+    }
+  }
+}

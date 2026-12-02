@@ -15,8 +15,8 @@ import datetime as dt
 import hashlib
 import json
 import os
-import sys
 import signal
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -31,7 +31,7 @@ try:
     import boto3
     from botocore import UNSIGNED
     from botocore.client import Config
-    from botocore.exceptions import ClientError, BotoCoreError
+    from botocore.exceptions import BotoCoreError, ClientError
 except ImportError:  # pragma: no cover - cloud environment installs boto3
     boto3 = None  # type: ignore[assignment]
     UNSIGNED = None  # type: ignore[assignment]

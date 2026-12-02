@@ -3,7 +3,7 @@
 Both are the same architecture, `HistoryGRUForecaster`: a residual temporal-convolution trunk over the forecast leads,
 whose context vector also receives a two-layer GRU encoding of the last 7 days of outage history and an MLP encoding of
 11 event-state values. Module names and parameter shapes match the saved state dicts exactly, so the submitted weights
-load unchanged. Inference only; training code is not part of the package.
+load unchanged. `heads` exposes the two heads for re-fitting (outage_forecast.reproduce).
 """
 import torch
 import torch.nn.functional as F
@@ -55,6 +55,11 @@ class HistoryGRUForecaster(nn.Module):
 
     def forward(self, x, county, time_features, denominator, input_mask, hist, state):
         """x [N, leads, F] standardised features; returns the predicted outage proportion [N, leads] in [0, 1]."""
+        zp, zc = self.heads(x, county, time_features, denominator, input_mask, hist, state)
+        return (.45 * 1e-4 * torch.expm1(zp) + .55 * 10 * torch.expm1(zc) / denominator[:, None]).clamp(0, 1)
+
+    def heads(self, x, county, time_features, denominator, input_mask, hist, state):
+        """The two output heads before mixing: zp ~ log1p(proportion / 1e-4), zc ~ log1p(count / 10) (training loss)."""
         h = self.input(x)
         weight = input_mask.unsqueeze(-1).to(h.dtype)
         mean = (h * weight).sum(1) / weight.sum(1).clamp_min(1)
@@ -71,4 +76,4 @@ class HistoryGRUForecaster(nn.Module):
         h = self.decoder(h + self.weather_path(torch.cat([weather, delta], dim=-1)))
         zp = F.softplus(self.prop(h).squeeze(-1)).clamp_max(10)
         zc = F.softplus(self.count(h).squeeze(-1)).clamp_max(14)
-        return (.45 * 1e-4 * torch.expm1(zp) + .55 * 10 * torch.expm1(zc) / denominator[:, None]).clamp(0, 1)
+        return zp, zc

@@ -16,6 +16,7 @@ checks AS (
     WHERE r.task NOT IN (SELECT task FROM grid)
        OR r.arch NOT IN (SELECT arch FROM ref.architectures)
        OR r.county NOT IN (SELECT county FROM silver.customers)
+       OR r.county NOT IN (SELECT county FROM ref.official_mcc)       -- as inputs.read_requests: official counties only
     UNION ALL
     SELECT 'requests: issue hour or lead off the task grid', 'error', count(*), any_value(task || ' ' || issue_time || ' -> ' || target_time)
     FROM silver.requests r JOIN grid g USING (task)
@@ -27,6 +28,17 @@ checks AS (
     -- customers
     SELECT 'customers: non-positive or duplicate county total', 'error', count(*), any_value(county)
     FROM (SELECT county FROM silver.customers GROUP BY county HAVING count(*) > 1 OR min(total_customers) <= 0)
+    UNION ALL
+    -- same contract as outage_forecast.inputs.read_mcc: a whole number, and the fixed value for an official county
+    SELECT 'customers: total is not a whole number', 'error', count(*), any_value(county_fips::VARCHAR)
+    FROM bronze.customers
+    WHERE TRY_CAST(trim(total_customers::VARCHAR) AS DOUBLE) IS NULL
+       OR TRY_CAST(trim(total_customers::VARCHAR) AS DOUBLE) <> floor(TRY_CAST(trim(total_customers::VARCHAR) AS DOUBLE))
+    UNION ALL
+    SELECT 'customers: official county total differs from the fixed MCC', 'error', count(*),
+           any_value(c.county || ' ' || c.total_customers || ' <> ' || m.total_customers)
+    FROM silver.customers c JOIN ref.official_mcc m USING (county)
+    WHERE c.total_customers <> m.total_customers
     UNION ALL
     -- outages
     SELECT 'outages: negative or non-numeric customers_out', 'error', count(*), any_value(county || ' ' || ts_s)

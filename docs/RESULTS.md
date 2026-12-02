@@ -104,6 +104,22 @@ These are v2 results, after a fix on 2026-11-18. The v1 results were withdrawn b
 zeros. [TRAINING.md](TRAINING.md) has the protocol, the selection table, the monthly results and the revision
 history.
 
+### Re-fit of the v1 ensemble from public data
+
+The v1 members re-fitted from the published 2022–2024 inputs with the recovered recipes
+([REPRODUCTION.md](REPRODUCTION.md)), scored once on 2025 in a pre-registered run against the frozen ensemble on the
+same requests and truth (paired 7-day block bootstrap, 2,000 resamples):
+
+| Window | Re-fit A / B | Frozen A / B | Re-fit − frozen, A | Re-fit − frozen, B |
+|---|---:|---:|---:|---:|
+| 2025 full year | 54.56 / 73.51 | 54.88 / 73.44 | −0.32 [−0.68, +0.02] | +0.07 [−0.07, +0.26] |
+| June–August 2025 (selection window of v1) | 54.06 / 75.30 | 54.45 / 75.13 | −0.38 [−1.15, +0.41] | +0.17 [−0.003, +0.30] |
+| other 9 months | 54.67 / 72.77 | 55.00 / 72.75 | −0.32 [−0.67, −0.01] | +0.02 [−0.18, +0.27] |
+
+The re-fit used 2022–2024 labels only but inherits the members and weights that v1 selected on June–August 2025 and
+a fallback decision informed by January–May 2025, so this is a retrospective reproduction check, not an independent
+test. Persistence and frozen − persistence intervals: [REPRODUCTION.md](REPRODUCTION.md#ensemble-on-2025-one-locked-run).
+
 ## 6. Calibration and events
 
 The predicted risk is calibrated below 0.5 and over-confident above it. In the top bin, Task A predicts 0.98 and
@@ -214,7 +230,7 @@ the pinned CPU requirements (`torch 2.11.0+cpu`). It then ran the quick start: `
   different float32 kernels: predicted shares differ by at most 2 × 10⁻⁷ and predicted risks by at most 7 × 10⁻⁶.
 - **Determinism.** Within one environment, inference is deterministic: repeated runs give identical files.
 
-## 11. Event probability and alert budget
+## 11. Event probability and fixed-threshold alert replay
 
 Two questions that the challenge score does not answer:
 
@@ -232,13 +248,16 @@ probability (section 6).
 
 - **What is added.** A separate `p_event` = sigmoid(a + b · asinh(4000 (x̂ − x₀))), with b ≥ 0. One map per task is
   shared by leads and architectures, and it is fitted by maximum likelihood.
-- **Fit data.** The fit uses only cases whose target and truth publication come before 1 September.
+- **Fit data.** The fit uses only cases whose target comes before 1 September, labelled from the outage versions
+  published before it (`gold.labels_as_of`). The published run predates that change and filtered the final labels
+  instead; on these inputs every record is published at its observation time, so both give the same fit cases. The
+  analysis is rerun with input bindings in the next locked replay batch.
 - **What stays the same.** The challenge output and score do not change.
 - **Primary statistic.** Brier score of `p_event` minus Brier score of the challenge risk, per task, for the event
   "true risk ≥ 0.5". Paired 7-day blocks, 2,000 resamples, seed 0; 14-day blocks as sensitivity.
 - **Secondary.** Log loss, and reliability in ten bins.
 
-**Alert budget** (Task A, ARC01 threshold 0.100 %):
+**Fixed-threshold alert replay** (Task A, ARC01 threshold 0.100 %):
 
 - **Onset.** The first hourly share at or above the threshold after 6 complete hours below it. A gap breaks the quiet
   run, and one episode gives one onset (`sql/events/`).
@@ -248,12 +267,14 @@ probability (section 6).
   - the model's maximum predicted share over the next 24 h;
   - near-threshold persistence (the latest visible hourly share);
   - the maximum HRRR gust over the next 24 h.
-- **Budget.** The cutoff of each county and score is fitted on June–August from the scores alone, so that at most 4
-  (or 8) issues per 30 days exceed it. It is then frozen.
+- **Nominal budget.** The cutoff of each county and score is fitted on June–August from the scores alone, so that at
+  most 4 (or 8) issues per 30 days exceed it there. It is then frozen. In September–December nothing enforces the
+  budget, so each score issues as many alerts as its fixed cutoff gives: this is a fixed-threshold replay, and the
+  number of alerts actually issued is reported next to every result.
 - **Scoring.** An alert is a hit when an onset falls in its 24-hour window. Each alert is credited with at most one
   onset, and only fully observed windows count. Recall is matched onsets / onsets, with abstained days counted as
   misses. Precision is hits / alerts, and lead time is the time to the first onset.
-- **Primary statistic.** Recall of the model minus recall of persistence at 4 alerts per county per 30 days. Paired
+- **Primary statistic.** Recall of the model minus recall of persistence at the nominal 4 alerts per county per 30 days. Paired
   7-day blocks, 2,000 resamples, seed 0.
 - **Secondary.** The same against the gust score, precision, 8 alerts per 30 days, and 14-day blocks.
 - **Large outages (0.5 %).** Counts only; they are too few for intervals.
@@ -298,10 +319,10 @@ Reliability in September–December: mean predicted → observed event rate (cas
 | 0.9–1.0 | 0.98 → 0.52 (2,522) | 0.92 → 0.76 (136) | 0.98 → 0.77 (9,882) | 0.96 → 0.83 (6,285) |
 <!-- /run-report:reliability -->
 
-### Results: alert budget
+### Results: fixed-threshold replay
 
 <!-- run-report:alerts -->
-| Budget (per county, 30 days) | Score | Alerts issued (per county, 30 days) | Hits / verified alerts | Precision | Matched / onsets | Recall | Median lead |
+| Nominal budget (cutoff fitted on June–August) | Score | Alerts actually issued (per county, 30 days) | Hits / verified alerts | Precision | Matched / onsets | Recall | Median lead |
 |---|---|---:|---:|---:|---:|---:|---:|
 | 4 | model (max predicted share) | 54 (2.7) | 33 / 50 | 66 % | 33 / 209 | 16 % | 15 h |
 | 4 | near-threshold persistence | 55 (2.7) | 24 / 49 | 49 % | 24 / 209 | 11 % | 15 h |
@@ -310,18 +331,18 @@ Reliability in September–December: mean predicted → observed event rate (cas
 | 8 | near-threshold persistence | 107 (5.3) | 49 / 97 | 51 % | 49 / 209 | 23 % | 15 h |
 | 8 | max HRRR gust | 151 (7.4) | 62 / 140 | 44 % | 62 / 209 | 30 % | 16 h |
 
-| Budget | Statistic | Model − persistence, 95 % CI | Model − gust, 95 % CI |
+| Nominal budget | Statistic | Model − persistence, 95 % CI | Model − gust, 95 % CI |
 |---|---|---|---|
 | 4 | **recall** (primary) | **+4.3 [−0.5, +8.8] pt** | −4.3 [−9.2, +0.4] pt |
 | 4 | precision | +17.0 [+6.4, +35.5] pt | +20.3 [+10.5, +37.6] pt |
 | 8 | recall | +1.0 [−5.3, +6.5] pt | −5.3 [−10.5, −0.4] pt |
 | 8 | precision | +3.2 [−5.2, +13.6] pt | +9.4 [+1.3, +19.6] pt |
 
-Large outages (0.5 %): 20 onsets in September–December; an alert at 4 per 30 days came before 4 (model), 2 (persistence) and 5 (gust) of them.
+Large outages (0.5 %): 20 onsets in September–December; an alert at the nominal 4 per 30 days came before 4 (model), 2 (persistence) and 5 (gust) of them.
 <!-- /run-report:alerts -->
 
 <!-- run-report:alerts-by-county -->
-| County (budget 4) | Onsets in verified windows | Matched: model / persistence / gust | Alerts: model / persistence / gust | Quiet issues (eligible) |
+| County (nominal budget 4) | Onsets in verified windows | Matched: model / persistence / gust | Alerts: model / persistence / gust | Quiet issues (eligible) |
 |---|---:|---|---|---:|
 | Wayne, MI | 40 | 8 / 5 / 15 | 9 / 9 / 47 | 99 of 122 |
 | Harris, TX | 87 | 7 / 7 / 9 | 8 / 9 / 11 | 72 of 122 |
@@ -330,16 +351,20 @@ Large outages (0.5 %): 20 onsets in September–December; an alert at 4 per 30 d
 | Miami-Dade, FL | 38 | 8 / 8 / 5 | 15 / 17 / 9 | 101 of 122 |
 <!-- /run-report:alerts-by-county -->
 
-- **Primary statistic.** At 4 alerts per county per 30 days, the model's recall is 4.3 points above near-threshold
-  persistence. The interval includes zero, so the model does not find clearly more new outages.
-- **Precision.** At the same budget, the model's alerts are right more often: 66 % against 49 % for persistence and
-  46 % for the gust score. Both intervals exclude zero. At 8 alerts the gain over persistence is no longer
-  distinguishable from zero, while the gain over the gust score remains.
-- **Budgets do not carry over between seasons.** The cutoffs were fitted on summer scores. In September–December
-  the model and persistence issued fewer alerts than budgeted (2.7 per 30 days instead of 4). The gust score issued
-  more (5.0), because autumn is windier: in Wayne County it alerted on 47 of 122 days. Part of the gust score's higher
-  recall therefore comes from issuing nearly twice as many alerts as the model, and precision is the fairer
-  comparison here. An operational rule would refit its cutoff as the season changes.
+- **Alerts actually issued.** With the nominal budget of 4 per county per 30 days, the frozen cutoffs issued 2.7
+  (model), 2.7 (persistence) and 5.0 (gust) alerts per county per 30 days in September–December. The model and
+  persistence are therefore compared at the same realised volume; the gust score issued nearly twice as many alerts.
+  Autumn is windier: in Wayne County the gust score alerted on 47 of 122 days.
+- **Primary statistic.** At that equal volume of 2.7 alerts, the model's recall of new outages is 4.3 points above
+  near-threshold persistence, 95 % interval [−0.5, +8.8] points. The interval includes zero: the replay does not show
+  that the model finds more new outages than persistence.
+- **Precision.** At the same volume the model's alerts are right more often than persistence's: 66 % against 49 %,
+  +17.0 points [+6.4, +35.5]. Against the gust score (46 %) the precision gap also excludes zero, but the two issued
+  different numbers of alerts, so neither precision nor the gust score's higher recall (20 % against 16 %) compares
+  like with like. With the nominal budget of 8 the gain over persistence is no longer distinguishable from zero.
+- **Not a budget-constrained result.** Cutoffs fitted on summer scores do not keep their rate when the season
+  changes. A replay that enforces the same rolling 30-day cap per county for every method is listed as a follow-up
+  in the roadmap; until it is run, these numbers describe fixed thresholds, not a fixed budget.
 - **Recall is low for every score (11–30 %).**
   - The budget is small compared with the number of onsets: Harris has 87 in four months.
   - 40 % of the issues abstain because the county was not quiet at T.
@@ -348,6 +373,7 @@ Large outages (0.5 %): 20 onsets in September–December; an alert at 4 per 30 d
 - **Large outages.** 20 large-outage onsets (0.5 %) are too few for intervals. 11 of them fall on days when the
   county was not quiet at the issue time, so the rule abstained.
 
-In short, at a fixed alert budget the model's advantage is fewer false alarms, not more outages found in advance.
+In short, with fixed summer thresholds and the same realised alert volume as persistence, the model's advantage is
+fewer false alarms, not more outages found in advance.
 This supports the observation in the model card that much of the benchmark skill comes from tracking outages that
 are already under way.

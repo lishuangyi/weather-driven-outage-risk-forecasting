@@ -31,19 +31,19 @@ import polars as pl
 ROOT = Path(__file__).resolve().parents[1]  # data_pipeline/
 sys.path.insert(0, str(ROOT))
 
-from hrrr.polygons import (
-    build_spatial_plan,
-    coverage_frame,
-    load_county_geometries,
-    spatial_plan_frame,
-)
-from hrrr.stats import robust_spatial_stats
-from hrrr.decode import (
+from hrrr.decode import (  # noqa: E402  (local package, after sys.path)
     HrrrZarrError,
     decode_chunk_with_metadata,
     iso_utc,
     parse_utc,
 )
+from hrrr.polygons import (  # noqa: E402  (local package, after sys.path)
+    build_spatial_plan,
+    coverage_frame,
+    load_county_geometries,
+    spatial_plan_frame,
+)
+from hrrr.stats import robust_spatial_stats  # noqa: E402  (local package, after sys.path)
 
 UTC = dt.timezone.utc
 SUCCESS_STATUSES = frozenset({"DOWNLOADED", "REUSED_EXISTING", "REPAIRED_EXISTING"})
@@ -766,7 +766,6 @@ def _finalize_output(
     staging_deleted = _cleanup_staging(staging_dir, keep=keep_staging)
     source_profile = compaction.get("source_profile")
     compact_profile = compaction.get("compact_profile")
-    annual_profile = compaction.get("annual_profile")
     source_quality = (source_profile or {}).get("quality_status_counts", {})
     source_has_quality_findings = any(
         status != "VALID" and int(count) > 0

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import hashlib
 import json
 import os
 import platform
@@ -28,6 +27,7 @@ from importlib import metadata
 from pathlib import Path
 
 from .config import PACKAGE_ROOT, Config
+from .provenance import BindingError, sha256, verify  # noqa: F401  (BindingError re-exported)
 from .warehouse import build, intervals, run_scoring
 
 SPEC = PACKAGE_ROOT / 'configs' / 'benchmark.json'
@@ -41,12 +41,6 @@ MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augus
 
 
 # ------------------------------------------------------------------------------------------------ provenance
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with Path(path).open('rb') as f:
-        for block in iter(lambda: f.read(1 << 20), b''):
-            h.update(block)
-    return h.hexdigest()
 
 
 def _git(*args: str) -> str:
@@ -175,6 +169,22 @@ def evaluate(con, predictions: Path, window) -> dict:
     return {'prediction_checks': checks, 'issue_days_scored': issue_days, 'tasks': tasks}
 
 
+def _entry(e) -> dict:
+    """An analysis entry of the spec: {'path', 'predictions' (key), 'input' (key)}; a bare path is a legacy entry."""
+    return {'path': e} if isinstance(e, str) else e
+
+
+def analysis_record(name: str, entry: dict, spec: dict, resolve) -> dict:
+    """The analysis file's hash, and its binding verified against the predictions file and input the spec declares
+    for it (provenance.verify raises when a file was replaced after the analysis was run)."""
+    path = resolve(entry['path'])
+    data = json.loads(path.read_text())
+    predictions = resolve(spec['predictions'][entry['predictions']]['path']) if 'predictions' in entry else None
+    input_dir = resolve(spec['inputs'][entry['input']]) if 'input' in entry else None
+    return {'sha256': sha256(path), 'predictions': data['predictions'],
+            'binding': verify(name, data, predictions, input_dir)}
+
+
 def run(spec_path: Path = SPEC, out: Path = REPORT) -> dict:
     t0 = time.time()
     spec = json.loads(Path(spec_path).read_text())
@@ -203,12 +213,10 @@ def run(spec_path: Path = SPEC, out: Path = REPORT) -> dict:
                                               'model': spec['predictions'][e['predictions']]['model'],
                                               'window': [list(i) for i in intervals(e['window'])] or None, **result}
         con.close()
-    report['uncertainty'] = {p: {'sha256': sha256(resolve(p)),
-                                 'predictions': json.loads(resolve(p).read_text())['predictions']}
-                             for p in spec.get('uncertainty', [])}
-    report['analyses'] = {name: {'path': p, 'sha256': sha256(resolve(p)),
-                                 'predictions': json.loads(resolve(p).read_text())['predictions']}
-                          for name, p in spec.get('analyses', {}).items()}
+    entries = [_entry(e) for e in spec.get('uncertainty', [])]
+    report['uncertainty'] = {e['path']: analysis_record(e['path'], e, spec, resolve) for e in entries}
+    report['analyses'] = {name: {'path': _entry(e)['path'], **analysis_record(name, _entry(e), spec, resolve)}
+                          for name, e in spec.get('analyses', {}).items()}
     report['seconds'] = round(time.time() - t0)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -398,7 +406,7 @@ METHOD = {'model': 'model (max predicted share)', 'persistence': 'near-threshold
 
 def table_alerts(r: dict, ctx: dict) -> str:
     a = ctx['alerts']
-    rows = ['| Budget (per county, 30 days) | Score | Alerts issued (per county, 30 days) | Hits / verified alerts '
+    rows = ['| Nominal budget (cutoff fitted on June–August) | Score | Alerts actually issued (per county, 30 days) | Hits / verified alerts '
             '| Precision | Matched / onsets | Recall | Median lead |', '|---|---|---:|---:|---:|---:|---:|---:|']
     for budget, e in a['budgets'].items():
         for m in a['protocol']['methods']:
@@ -407,7 +415,7 @@ def table_alerts(r: dict, ctx: dict) -> str:
             rows.append(f"| {budget} | {METHOD[m]} | {s['alerts']} ({s['alerts_per_county_per_30_days']:.1f}) "
                         f"| {s['hits']} / {s['verified_alerts']} | {_pct(s['precision'], 0)} "
                         f"| {s['matched_onsets']} / {s['onsets_in_verified_windows']} | {_pct(s['recall'], 0)} | {lead} |")
-    rows += ['', '| Budget | Statistic | Model − persistence, 95 % CI | Model − gust, 95 % CI |', '|---|---|---|---|']
+    rows += ['', '| Nominal budget | Statistic | Model − persistence, 95 % CI | Model − gust, 95 % CI |', '|---|---|---|---|']
     for budget, e in a['budgets'].items():
         d = e['differences']
         for stat in ('recall', 'precision'):
@@ -421,7 +429,7 @@ def table_alerts(r: dict, ctx: dict) -> str:
     large = a['budgets'][str(a['protocol']['primary']['budget'])]['large_outages']
     pre = large['preceded_by_an_alert']
     rows += ['', f"Large outages ({100 * large['threshold_x']:.1f} %): {large['onsets']} onsets in September–December; "
-                 f"an alert at {a['protocol']['primary']['budget']} per 30 days came before "
+                 f"an alert at the nominal {a['protocol']['primary']['budget']} per 30 days came before "
                  f"{pre['model']} (model), {pre['persistence']} (persistence) and {pre['weather']} (gust) of them."]
     return '\n'.join(rows)
 
@@ -430,7 +438,7 @@ def table_alerts_by_county(r: dict, ctx: dict) -> str:
     a = ctx['alerts']
     budget = str(a['protocol']['primary']['budget'])
     e = a['budgets'][budget]
-    rows = [f'| County (budget {budget}) | Onsets in verified windows | Matched: model / persistence / gust '
+    rows = [f'| County (nominal budget {budget}) | Onsets in verified windows | Matched: model / persistence / gust '
             '| Alerts: model / persistence / gust | Quiet issues (eligible) |', '|---|---:|---|---|---:|']
     for fips, name in COUNTIES.items():
         d = e['by_county'][fips]

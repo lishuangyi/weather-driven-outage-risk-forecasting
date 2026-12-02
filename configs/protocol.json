@@ -1,0 +1,167 @@
+{
+  "description": "Locked validation protocol for every new experiment of this round (fixed 2026-12-01, before any experiment was run). All times UTC; windows are half-open [start, end) on issue_time.",
+  "development_folds": [
+    {
+      "fold": 1,
+      "fit": [
+        "2022-01-01",
+        "2023-01-01"
+      ],
+      "validate": [
+        "2023-01-01",
+        "2024-01-01"
+      ],
+      "train_label_cutoff": "2023-01-01",
+      "validate_label_cutoff": "2024-01-01"
+    },
+    {
+      "fold": 2,
+      "fit": [
+        "2022-01-01",
+        "2024-01-01"
+      ],
+      "validate": [
+        "2024-01-01",
+        "2025-01-01"
+      ],
+      "train_label_cutoff": "2024-01-01",
+      "validate_label_cutoff": "2025-01-01"
+    }
+  ],
+  "features": "only records visible at the issue time T; history from earlier years may be read as warm-up",
+  "labels": {
+    "rule": "per cut-off C: target_time < C and every version used has source_record_time < C (gold.labels_as_of(C)); training and validation each use their own C",
+    "replay_assumption": "the public EAGLE-I build deduplicates records and uses the observation time as publication time; labels are replayed under that archive-availability assumption"
+  },
+  "who_sees_which_labels": {
+    "normalisation, class weights, Q95 statistics": "the fold's training segment only",
+    "early stopping, number of rounds": "an inner, time-ordered validation window inside the training segment",
+    "calibration, blend weights, fallback thresholds": "out-of-fold predictions generated in time order inside the training segment",
+    "outer 2023 and 2024": "compare candidates only by the rule committed with each experiment; both folds reported separately; development evidence only"
+  },
+  "final_recipe": {
+    "fit": [
+      "2022-01-01",
+      "2025-01-01"
+    ],
+    "label_cutoff": "2025-01-01",
+    "fitted_parameters": "blend and calibration parameters from out-of-fold predictions within 2022-2024 only"
+  },
+  "sealed": {
+    "window": [
+      "2025-01-01",
+      "2026-01-01"
+    ],
+    "use": "one retrospective replay, after every new member, feature, hyper-parameter, weight, threshold and decision of this round is locked; the old version's published settings may be read",
+    "batch": "new candidates, the frozen v1.0.0 control and the full regression after the scoring fixes in one locked batch, with a fixed input snapshot and request set",
+    "independent_test": "a future window named in advance, with truth available and not used in development",
+    "independent_test_2026": {
+      "named": "2026-12-02, by the owner, before any 2026 outage, weather or radar data was read by this project",
+      "window": [
+        "2026-01-01",
+        "2027-01-01"
+      ],
+      "role": "blind test of the generalization round: candidates, controls (re-fit v1, frozen v1.0.0, persistence), features, weights, thresholds and the evaluation code are committed before any 2026 data is downloaded; scored once",
+      "truth": "EAGLE-I counts for 2026 once published; the same replay assumptions as configs/protocol.json labels; coverage reported",
+      "status": "not read (the pinned EAGLE-I v4 archive ends in 2025; the training inventory found no 2026 data)"
+    }
+  },
+  "reporting": {
+    "same_keys": "every candidate, the direct control and persistence on the same request keys and the same truth snapshot",
+    "per": [
+      "task",
+      "fold",
+      "county"
+    ],
+    "counts": [
+      "requests",
+      "scorable",
+      "coverage"
+    ],
+    "metrics": [
+      "pooled AP",
+      "normalised AUPRC",
+      "risk MAE",
+      "challenge score"
+    ],
+    "paired_intervals": {
+      "against": [
+        "persistence",
+        "direct control"
+      ],
+      "method": "block bootstrap over consecutive 7-day blocks of UTC issue days (calendar days, empty days kept); all counties, architectures and leads of a day resampled together; the challenge score recomputed on every resample",
+      "reps": 2000,
+      "seed": 0
+    },
+    "separate_breakdowns": [
+      "Task A leads 25-48 h",
+      "Task A by state at issue from information visible at T: ongoing event / quiet / unknown; recall of new onsets in verifiable quiet windows",
+      "Task B +5 and +10 minutes, and the native 15, 30, ..., 360 minute leads, each with sample size and score"
+    ]
+  },
+  "per_experiment": "before running, commit its configuration, control groups and decision rule under configs/experiments/; keep every result, good or bad",
+  "inner_windows": {
+    "description": "Fit decisions (number of rounds, early stopping) use the last quarter of the training segment, with its own label snapshot; then the statistics are recomputed and the model is refitted on the whole segment. Labels of the outer window are used only for evaluation.",
+    "schedule": [
+      {
+        "for": "fold 1",
+        "inner_fit": [
+          "2022-01-01",
+          "2022-10-01"
+        ],
+        "inner_fit_label_cutoff": "2022-10-01",
+        "inner_validate": [
+          "2022-10-01",
+          "2023-01-01"
+        ],
+        "inner_validate_label_cutoff": "2023-01-01",
+        "refit": [
+          "2022-01-01",
+          "2023-01-01"
+        ],
+        "refit_label_cutoff": "2023-01-01"
+      },
+      {
+        "for": "fold 2",
+        "inner_fit": [
+          "2022-01-01",
+          "2023-10-01"
+        ],
+        "inner_fit_label_cutoff": "2023-10-01",
+        "inner_validate": [
+          "2023-10-01",
+          "2024-01-01"
+        ],
+        "inner_validate_label_cutoff": "2024-01-01",
+        "refit": [
+          "2022-01-01",
+          "2024-01-01"
+        ],
+        "refit_label_cutoff": "2024-01-01"
+      },
+      {
+        "for": "final recipe",
+        "inner_fit": [
+          "2022-01-01",
+          "2024-10-01"
+        ],
+        "inner_fit_label_cutoff": "2024-10-01",
+        "inner_validate": [
+          "2024-10-01",
+          "2025-01-01"
+        ],
+        "inner_validate_label_cutoff": "2025-01-01",
+        "refit": [
+          "2022-01-01",
+          "2025-01-01"
+        ],
+        "refit_label_cutoff": "2025-01-01"
+      }
+    ],
+    "rule": "targets crossing a cut-off are purged per target; the inner fit uses its own (earlier) label snapshot, not the outer labels split afterwards; fitted statistics that features depend on (e.g. Q95) are part of the cache key"
+  },
+  "training_context": {
+    "weather_neighbour_counties": "always the 40 configured counties, also when training on 5 counties",
+    "warm_up": "outage history from 2021 where available; December weather and radar coverage checked separately"
+  }
+}

@@ -33,6 +33,9 @@ from .config import PACKAGE_ROOT, Config
 from .inputs import VARIABLES
 
 WEATHER_STATS = ('mean', 'max')   # statistics of each HRRR variable used by the reference model
+# Fixed before any file was checked: predicted_risk must equal sigmoid(k (predicted_x - x0)) within this absolute
+# tolerance (values are written with 17 significant digits, so a correct file is off by about 1e-16).
+TOLERANCES = {'predicted_risk_abs': 1e-9}
 
 SQL_DIR = PACKAGE_ROOT / 'sql'
 TABLES = {'requests': 'requests/forecast_requests', 'mcc': 'mcc/MCC', 'outages': 'eaglei/eaglei_outages',
@@ -88,6 +91,11 @@ def reference_tables(con: duckdb.DuckDBPyConnection, config: Config) -> None:
                     [(arch, float(x0), float(risk['k'])) for arch, x0 in risk['x0'].items()])
     con.execute('CREATE OR REPLACE TABLE ref.counties (county VARCHAR PRIMARY KEY, county_index INTEGER)')
     con.executemany('INSERT INTO ref.counties VALUES (?, ?)', [(c, i) for i, c in enumerate(sorted(config.counties))])
+    # the official scored counties and their fixed MCC denominators (same source as outage_forecast.inputs.read_mcc)
+    con.execute('CREATE OR REPLACE TABLE ref.official_mcc (county VARCHAR PRIMARY KEY, total_customers BIGINT)')
+    con.executemany('INSERT INTO ref.official_mcc VALUES (?, ?)', [(c, int(v)) for c, v in config.counties.items()])
+    con.execute('CREATE OR REPLACE TABLE ref.tolerances (name VARCHAR PRIMARY KEY, value DOUBLE)')
+    con.executemany('INSERT INTO ref.tolerances VALUES (?, ?)', list(TOLERANCES.items()))
     con.execute('CREATE OR REPLACE TABLE ref.request_grid (task VARCHAR PRIMARY KEY, lead_min_minutes INTEGER, '
                 'lead_max_minutes INTEGER, lead_step_minutes INTEGER, issue_hours_utc INTEGER[])')
     con.executemany('INSERT INTO ref.request_grid VALUES (?, ?, ?, ?, ?)',
@@ -180,6 +188,8 @@ def build(input_dir: Path, db: Path | str = ':memory:', predictions: Path | None
     """
     if on_fail not in ('raise', 'continue'):
         raise ValueError("on_fail must be 'raise' or 'continue'")
+    if int(lookback_minutes) < 1440:
+        raise ValueError('lookback_minutes must cover the longest rolling window (1440 minutes)')
     config = config or Config.load(verify_models=False)
     input_dir = Path(input_dir).resolve()
     final = None if str(db) == ':memory:' else Path(db)

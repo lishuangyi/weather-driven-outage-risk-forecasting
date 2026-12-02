@@ -1,0 +1,24 @@
+{
+  "repository": "lishuangyi/weather-driven-outage-risk-forecasting",
+  "release": "v1.3.0",
+  "assets": [
+    {
+      "name": "training-40c-2022-2024.tar",
+      "group": "training-40c",
+      "extract_to": "data/training",
+      "bytes": 98693120,
+      "sha256": "bb86a0ef90a43616cc3d8433318941d243f8fb0d1c7ec11c5716d4779e71e144",
+      "description": "40-county EAGLE-I counts (from 1 January of the previous year), MRMS county statistics and denominators for 2022-2024; NOTICE.md lists sources and licences (EAGLE-I CC BY 4.0, NOAA MRMS public domain)",
+      "built_with": "scripts/make_release_assets.py"
+    },
+    {
+      "name": "refit-models-v1.tar.gz",
+      "group": "refit-models",
+      "extract_to": ".",
+      "bytes": 38137909,
+      "sha256": "1e18d14239945cc8eab32d431cc7483dbf1a27070ec6d8fc0783e53c01b84aab",
+      "description": "The v1 ensemble re-fitted from public data by make refit (126 files, models/refit-v1/), pinned by configs/inference_refit_v1.json",
+      "built_with": "scripts/make_release_assets.py"
+    }
+  ]
+}

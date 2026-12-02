@@ -1,8 +1,13 @@
 # Reference model: training from scratch
 
 The frozen ensemble (`models/`, see [MODEL.md](MODEL.md)) was built with the original experiment code. That code
-spans many scripts and caches and is not part of this repository. `outage_forecast.reference` is a clean
-replacement that you can run end to end: one feature table, one fixed recipe and a chronological protocol.
+spans many scripts and caches and is not part of this repository. There are two training paths here:
+
+- **Re-fit of the v1 ensemble** (`make refit`): every member of the frozen ensemble rebuilt from the public inputs
+  with the recovered recipes; two builds on one machine gave identical files; the outputs differ from the frozen
+  weights by measured amounts ([REPRODUCTION.md](REPRODUCTION.md)).
+- **Reference trainer** (this page): `outage_forecast.reference`, a clean replacement that you can run end to end:
+  one feature table, one fixed recipe and a chronological protocol.
 
 ```bash
 python scripts/download_artifacts.py training full-2025     # 2022–2025 full-year inputs (≈1.1 GB)
@@ -86,9 +91,10 @@ small correction to persistence.
   (−8.8) and February (−15.6). Those are the months of the multi-day Los Angeles wildfire outages, which reached up to
   46 % of customers. During such an event a held observation is nearly perfect, while a model that forecasts each
   hour separately drifts back towards typical values.
-- **The gap to the frozen ensemble** is 10.6 (A) and 4.6 (B) on 2025. It measures what the ensemble's extra parts add:
-  event-duration features, a GRU over the 7-day sequence, a tail model for large outages, and eight times more training
-  counties. The January–February failure is exactly the case the event features and the GRU state are built for.
+- **The gap to the frozen ensemble** is 10.6 (A) and 4.6 (B) on 2025. The two systems differ in many ways at once
+  (features, members, training counties, selection on June–August 2025), so the gap is not attributed to any one of
+  them; only an ablation that changes one factor can do that. The January–February failure is the kind of case that
+  event-state features are meant for, which is why they are the first planned experiment, not a measured effect.
 
 Most important features (total gain): for Task A the last hour of outage history (rolling max and mean, latest value,
 15–30 min lags), then snow, pressure and radar; for Task B the latest value and recent rolling means, then
@@ -104,7 +110,7 @@ precipitation, gusts and pressure.
 
   v1 reported 2024 A 53.43 / B 73.04 and 2025 A 42.60 / B 71.12.
 - **v2 (2026-11-18), current.** NULLs are kept (`reference.fetch`). Every fit and selection set is cut off by target
-  and label publication time. Persistence is scored separately for each predictions file. After the re-run:
+  and label publication time (since 2026-12, by labels built as of the cut-off, `gold.labels_as_of`; see below). Persistence is scored separately for each predictions file. After the re-run:
   - Task A improved in both test years (2024 +1.6, 2025 +1.7).
   - Task B dropped: −0.5 on 2024 and −2.3 on 2025.
 
@@ -113,6 +119,12 @@ precipitation, gusts and pressure.
   variant only (2025: A 41.97, B 70.48). After seeing 2025 it was changed to the challenge score with two variants. The
   choice is still made on 2023 alone, but 2025 is therefore not untouched for this recipe and is reported as a
   retrospective evaluation.
+
+- **Labels as of the cut-off (2026-12, code only).** v2 filtered the final labels by publication time, so a
+  revision published after a cut-off could remove a training example before it. Each fit and selection set now
+  reads the labels as they were known at its cut-off. On the local inputs every record is published at its
+  observation time, so this should not change v2's numbers; the trainer is rerun, and any change recorded here, in
+  the locked replay batch.
 
 GPU training is reproducible with the fixed seed. CPU and GPU runs differ slightly.
 

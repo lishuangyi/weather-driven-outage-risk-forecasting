@@ -59,3 +59,24 @@ def test_analysis_runs_on_the_fixture():
         assert t['fit_cases'] > 0 and t['evaluate_cases'] > 0 and t['evaluate_issue_days'] == 1
         assert 0 <= t['brier']['p_event'] <= 1 and t['params']['b'] >= 0
         assert sum(b['cases'] for b in t['reliability']['p_event']) == t['evaluate_cases']
+
+
+def test_late_correction_does_not_change_the_fitted_map(fixture_copy):
+    """Fit labels are the labels as of the cut-off: a correction published afterwards changes nothing in the fit."""
+    from datetime import datetime, timezone
+
+    import polars as pl
+
+    protocol = PROTOCOL | {'fit': ['2025-07-08', '2025-07-09'], 'evaluate': ['2025-07-09', '2025-07-10'],
+                           'cutoff': '2025-07-09', 'primary': PROTOCOL['primary'] | {'reps': 20}}
+    before = analyse(fixture_copy, EXPECTED, 'fixture', protocol)
+    path = fixture_copy / 'eaglei' / 'eaglei_outages.parquet'
+    t = pl.read_parquet(path)
+    observed = datetime(2025, 7, 8, 12, 0, tzinfo=timezone.utc)
+    late = pl.DataFrame({'county_fips': ['48201'], 'timestamp': [observed], 'customers_out': [99_999.0],
+                         'source_record_time': [datetime(2025, 7, 12, tzinfo=timezone.utc)]}, schema=t.schema)
+    pl.concat([t, late]).write_parquet(path)
+    after = analyse(fixture_copy, EXPECTED, 'fixture', protocol)
+    for task in ('A', 'B'):
+        assert after['tasks'][task]['params'] == before['tasks'][task]['params']
+        assert after['tasks'][task]['fit_cases'] == before['tasks'][task]['fit_cases']

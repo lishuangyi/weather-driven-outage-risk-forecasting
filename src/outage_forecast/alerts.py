@@ -1,4 +1,7 @@
-"""Alert-budget replay: how often does a budgeted daily alert come before a new outage?
+"""Fixed-threshold alert replay: how often does a daily alert come before a new outage?
+
+The cutoffs are fitted on June-August for a nominal budget and then frozen; September-December is not held to the
+budget, so the number of alerts actually issued is part of every result (alerts_per_county_per_30_days).
 
     python -m outage_forecast.alerts --input-dir data/inputs/input_2025_full \
         --predictions out/frozen_2025_full.csv --out artifacts/evaluation/alerts_2025_frozen.json
@@ -32,6 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from .evaluation import block_days, summarise
+from .provenance import binding
 from .warehouse import SQL_DIR, build, render
 
 PROTOCOL = {
@@ -177,7 +181,8 @@ def analyse(input_dir: Path, predictions: Path, name: str = 'model', protocol: d
     issues, onsets = tables['issues'], tables['onsets']
     ev0, ev1 = (epoch(d) for d in protocol['evaluate'])
     days = sorted({t for t in issues['issue_s'] if ev0 <= t < ev1})
-    out = {'model': name, 'predictions': Path(predictions).name, 'protocol': protocol, 'evaluation_days': len(days),
+    out = {'model': name, 'predictions': Path(predictions).name, 'protocol': protocol,
+           'binding': binding(input_dir, predictions, protocol), 'evaluation_days': len(days),
            'onsets': {k: {'fit': sum(epoch(protocol['fit'][0]) <= window_issue(h) < epoch(protocol['fit'][1])
                                      for _, h in v),
                           'evaluate': sum(ev0 <= window_issue(h) < ev1 for _, h in v)}

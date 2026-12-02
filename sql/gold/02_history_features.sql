@@ -12,10 +12,14 @@ WITH probes AS (
     SELECT DISTINCT i.county, i.issue_s, l.lag_minutes, i.issue_s - l.lag_minutes * 60 AS probe_s
     FROM silver.issues i CROSS JOIN (SELECT unnest([15, 30, 60, 120, 180, 360, 720, 1440]) AS lag_minutes) l
 )
-SELECT p.county, p.issue_s, p.lag_minutes, v.ts_s AS observed_s, v.customers_out
+-- A probe without a match in the look-back view takes the latest usable observation before the look-back.
+SELECT p.county, p.issue_s, p.lag_minutes,
+       CASE WHEN v.ts_s IS NULL THEN f.ts_s ELSE v.ts_s END                   AS observed_s,
+       CASE WHEN v.ts_s IS NULL THEN f.customers_out ELSE v.customers_out END AS customers_out
 FROM probes p
 ASOF LEFT JOIN gold.visible_history v
-  ON v.county = p.county AND v.issue_s = p.issue_s AND v.ts_s <= p.probe_s;
+  ON v.county = p.county AND v.issue_s = p.issue_s AND v.ts_s <= p.probe_s
+LEFT JOIN gold.visible_before_lookback f ON f.county = p.county AND f.issue_s = p.issue_s;
 
 -- Windows: aggregates over [T - W, T] (both ends closed). The least-squares slope uses the two-pass formula
 -- sum((t - mean t)(y - mean y)) / sum((t - mean t)^2) with t in hours before T, as the Python code does.
@@ -49,9 +53,17 @@ SELECT s.county, s.issue_s, s.window_minutes, s.points, s.mean_count, s.max_coun
 FROM stats s JOIN ols o USING (county, issue_s, window_minutes);
 
 CREATE OR REPLACE TABLE gold.history_features AS
-WITH latest AS (
+WITH latest_in_view AS (
     SELECT county, issue_s, arg_max(customers_out, ts_s) AS latest_count, max(ts_s) AS latest_s
     FROM gold.visible_history GROUP BY ALL
+),
+latest AS (               -- the latest usable observation at T, however old (as-of, not bounded by the look-back)
+    SELECT county, issue_s,
+           CASE WHEN v.latest_s IS NULL THEN f.customers_out ELSE v.latest_count END AS latest_count,
+           CASE WHEN v.latest_s IS NULL THEN f.ts_s ELSE v.latest_s END              AS latest_s
+    FROM (SELECT DISTINCT county, issue_s FROM silver.issues) i
+    LEFT JOIN latest_in_view v USING (county, issue_s)
+    LEFT JOIN gold.visible_before_lookback f USING (county, issue_s)
 ),
 lag AS (
     PIVOT gold.history_lags ON lag_minutes IN (15, 30, 60, 120, 180, 360, 720, 1440)

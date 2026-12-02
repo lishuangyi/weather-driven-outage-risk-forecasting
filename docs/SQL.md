@@ -46,6 +46,8 @@ ref: architectures (x0, k) and request grids from configs/inference.json
 | `gold.history_features` | (task, county, issue) | the 30 model columns, named as in `features/history.py` |
 | `gold.final_outages` | (county, observation time) | final value: latest revision of each observation |
 | `gold.labels` | request | Task A: mean of the 4 quarter-hours ending at T; Task B: value at T or the 15-minute value held |
+| `gold.labels_as_of(C)` | request (table macro) | the same labels from the versions published before C (training cut-offs); `gold.labels` is C = +∞ |
+| `gold.visible_before_lookback` | (county, issue) | latest usable observation older than the look-back view, for issues whose view has nothing at or before T − 24 h |
 | `gold.examples` | (task, county, issue, target) | 79 features as of the issue + label: the training table of [TRAINING.md](TRAINING.md) |
 | `gold.scored_cases` | (model, scorable request) | `model` = the predictions file, `persistence` = latest visible value held |
 | `gold.metrics` | (model, task, dimension, group) | dimensions: pooled, architecture, county, lead band, month |
@@ -72,9 +74,11 @@ ASOF LEFT JOIN gold.visible_history v
   ON v.county = p.county AND v.issue_s = p.issue_s AND v.ts_s <= p.probe_s     -- probe = T - lag
 ```
 
-The look-back is bounded to 3 days before T (`--lookback-minutes`). The longest lag and window are 24 h, so only a
-series with a gap longer than 2 days could differ from the unbounded Python version. On the 2025 data both give the
-same values.
+The view is bounded to 3 days before T (`--lookback-minutes`, at least 24 h, the longest rolling window). The latest
+value and the lags are not: an issue whose view has no usable observation at or before T − 24 h gets the latest
+usable observation older than the view from `gold.visible_before_lookback`, a lookup restricted to those issues. So,
+as in the Python features, a four-day-old record is still the latest value (with its age), and the look-back changes
+no feature.
 
 ## How the two implementations are kept equal (`tests/test_sql_parity.py`)
 

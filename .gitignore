@@ -2,6 +2,7 @@
 /models/
 /data/
 /out/
+/local/
 *.duckdb
 *.duckdb.wal
 data_pipeline/work/

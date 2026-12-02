@@ -23,8 +23,8 @@ chosen: infer.py rejects any other request (the frozen models exist for these is
 """
 from __future__ import annotations
 
-import re
 import os
+import re
 import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path

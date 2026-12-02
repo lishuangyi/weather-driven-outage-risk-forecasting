@@ -28,7 +28,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 130
 target-version = "py312"
-extend-exclude = ["notebooks", "data", "models"]
+extend-exclude = ["notebooks", "data", "models", "local"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]

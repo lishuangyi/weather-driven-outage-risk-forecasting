@@ -1,0 +1,408 @@
+{
+  "description": "Lock receipt of the v1 re-fit (scripts/reproduce_v1.sh), run twice from scratch on the same machine; written before the pre-registered 2025 replay.",
+  "date": "2026-12-01",
+  "config": "configs/inference_refit_v1.json",
+  "config_sha256": "0c7e763357bad2c6f83a97418c1ce53563afb2455c23a42851fe7610bebce766",
+  "determinism": {
+    "tables_identical": "18/18",
+    "exported_model_files_identical": "126/126",
+    "exported_config_identical": "yes, after replacing the run-2 model directory name",
+    "scope": "same machine, driver and package versions; other GPUs or versions are not checked",
+    "fresh_table_rebuild": {
+      "tables_identical": "18/18",
+      "seconds": 2788,
+      "peak_rss_gb": 4.77,
+      "note": "all 18 tables rebuilt in an empty directory in one invocation after the lock, compared by table_sha256"
+    }
+  },
+  "wall_clock_s": {
+    "fits_run_1": 2507,
+    "fits_run_2": 2779,
+    "tables_fresh": 2788,
+    "note": "run 1 built 3 tables and run 2 built 9 (the rest were resumed from earlier invocations of the same script); both fitted all 14 members; whole run-2 invocation 4378 s"
+  },
+  "peak_rss_gb_whole_run": [
+    8.27,
+    8.33
+  ],
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 2060 6 GB",
+    "driver": "621.40",
+    "cuda_runtime_torch": "12.8",
+    "cudnn": "9.19.0",
+    "python": "3.12.13",
+    "xgboost": "3.4.1",
+    "torch": "2.11.0+cu128",
+    "cupy": "14.2.0",
+    "polars": "1.43.2",
+    "numpy": "2.5.2",
+    "duckdb": "2.0.0",
+    "cpu": "Intel i7-9750H",
+    "os": "WSL2 Linux 6.18"
+  },
+  "tables": {
+    "task_a_dropout_2022": {
+      "rows": 494210,
+      "table_sha256": "3bd3fb87c50b04184b26bf810fb1eb6b6678add80e50ea2dc1d72ce0bbb6db92",
+      "run2_identical": true,
+      "seconds": [
+        109,
+        120
+      ],
+      "peak_rss_gb": [
+        3.25,
+        3.21
+      ]
+    },
+    "task_a_dropout_2023": {
+      "rows": 502654,
+      "table_sha256": "8ae0dbf7f6260c157993b69fb31064f5a7be6a3ad6ef82646ea666a1f4ed2f4f",
+      "run2_identical": true,
+      "seconds": [
+        111,
+        121
+      ],
+      "peak_rss_gb": [
+        3.29,
+        3.27
+      ]
+    },
+    "task_a_dropout_2024": {
+      "rows": 499493,
+      "table_sha256": "3eda336e4cd5a6e7ef1b4264a0b8a7029f8015537f2be7ce4b6041c176ef6581",
+      "run2_identical": true,
+      "seconds": [
+        111,
+        110
+      ],
+      "peak_rss_gb": [
+        3.29,
+        3.3
+      ]
+    },
+    "task_a_fullpath_2022": {
+      "rows": 494210,
+      "table_sha256": "d0beafa31fc1b8c41ff149ffc7fc80c92adce5a8ac7db7ce21ec2b75c46f477a",
+      "run2_identical": true,
+      "seconds": [
+        108,
+        118
+      ],
+      "peak_rss_gb": [
+        3.38,
+        3.32
+      ]
+    },
+    "task_a_fullpath_2023": {
+      "rows": 502654,
+      "table_sha256": "56cd82aa399b90f0908819ec88e854477c93a2f3ba9666cd75c53d9e6b78ca82",
+      "run2_identical": true,
+      "seconds": [
+        119,
+        127
+      ],
+      "peak_rss_gb": [
+        3.38,
+        3.28
+      ]
+    },
+    "task_a_fullpath_2024": {
+      "rows": 499493,
+      "table_sha256": "81867fc110e49eb3d81ddd209473a77f907ef2c9035c7355f4ddbb91f94f6234",
+      "run2_identical": true,
+      "seconds": [
+        124,
+        109
+      ],
+      "peak_rss_gb": [
+        3.36,
+        3.4
+      ]
+    },
+    "task_a_main_2022": {
+      "rows": 494210,
+      "table_sha256": "96f2a5d12b18d792a5a77a3bf15375568e738a2e660e6be744d6012026b39d47",
+      "run2_identical": true,
+      "seconds": [
+        110,
+        188
+      ],
+      "peak_rss_gb": [
+        3.59,
+        3.09
+      ]
+    },
+    "task_a_main_2023": {
+      "rows": 502654,
+      "table_sha256": "fa67d062700f74fac35caa8185aeb8e8aefecc7144758f1626e3d699cf3bbb18",
+      "run2_identical": true,
+      "seconds": [
+        110,
+        121
+      ],
+      "peak_rss_gb": [
+        3.58,
+        3.18
+      ]
+    },
+    "task_a_main_2024": {
+      "rows": 499493,
+      "table_sha256": "b86dda7db5408f55ddaa3c10085fb54ba9a1684d63743920e59eb775bdd172ff",
+      "run2_identical": true,
+      "seconds": [
+        113,
+        110
+      ],
+      "peak_rss_gb": [
+        3.63,
+        3.45
+      ]
+    },
+    "task_a_sequence_2022": {
+      "rows": 699760,
+      "table_sha256": "e80f9c360c933dd9a95a1317c1734870f0ed8282fbe256ced2023401e643c1c7",
+      "run2_identical": true,
+      "seconds": [
+        175,
+        170
+      ],
+      "peak_rss_gb": [
+        3.68,
+        3.58
+      ]
+    },
+    "task_a_sequence_2023": {
+      "rows": 699760,
+      "table_sha256": "99d23fca5d018bc412f2381a3d429b7ef1b467639464261cdd3f6d65f2b2e7f6",
+      "run2_identical": true,
+      "seconds": [
+        162,
+        170
+      ],
+      "peak_rss_gb": [
+        3.72,
+        3.38
+      ]
+    },
+    "task_a_sequence_2024": {
+      "rows": 701680,
+      "table_sha256": "f8e89050cde457cf182de9ccd19af335853450c01a88de54420f0255c0989ef9",
+      "run2_identical": true,
+      "seconds": [
+        161,
+        160
+      ],
+      "peak_rss_gb": [
+        3.76,
+        3.65
+      ]
+    },
+    "task_b_main_2022": {
+      "rows": 1050050,
+      "table_sha256": "f5278b4310588a614d714a57c88891eb4ebb52781efd2eedd1db8e014909915b",
+      "run2_identical": true,
+      "seconds": [
+        130,
+        134
+      ],
+      "peak_rss_gb": [
+        4.27,
+        4.28
+      ]
+    },
+    "task_b_main_2023": {
+      "rows": 1064286,
+      "table_sha256": "67246eccbdb1473ce5b5ba5f0f2d6c9c286b85665323b8625e56f1973b824dd2",
+      "run2_identical": true,
+      "seconds": [
+        132,
+        125
+      ],
+      "peak_rss_gb": [
+        4.25,
+        4.34
+      ]
+    },
+    "task_b_main_2024": {
+      "rows": 1056812,
+      "table_sha256": "6f373317054843e2ee43f82dd722fedbc6b82f7466cef825a47f4f186563506f",
+      "run2_identical": true,
+      "seconds": [
+        132,
+        117
+      ],
+      "peak_rss_gb": [
+        4.36,
+        4.28
+      ]
+    },
+    "task_b_sequence_2022": {
+      "rows": 1401560,
+      "table_sha256": "230f645fbba73a731cf3e85b6ddb224b5bc4fb3b4c93700a90a4f6213957fdc8",
+      "run2_identical": true,
+      "seconds": [
+        324,
+        344
+      ],
+      "peak_rss_gb": [
+        4.48,
+        4.3
+      ]
+    },
+    "task_b_sequence_2023": {
+      "rows": 1401560,
+      "table_sha256": "635722703912d0d7357c0af9968d88cea8570ecc5eb6ea96c4da3f508b2015dd",
+      "run2_identical": true,
+      "seconds": [
+        313,
+        315
+      ],
+      "peak_rss_gb": [
+        4.41,
+        4.41
+      ]
+    },
+    "task_b_sequence_2024": {
+      "rows": 1405400,
+      "table_sha256": "398e7015636c3031c4abe05b14fb948610421feee3683c8819df139c43af1f05",
+      "run2_identical": true,
+      "seconds": [
+        313,
+        308
+      ],
+      "peak_rss_gb": [
+        4.47,
+        4.4
+      ]
+    }
+  },
+  "members": {
+    "task_a_event_tree": {
+      "seconds": [
+        45,
+        39
+      ],
+      "peak_rss_gb": 4.09,
+      "peak_vram_gb": null
+    },
+    "task_a_gru": {
+      "seconds": [
+        35,
+        33
+      ],
+      "peak_rss_gb": 5.19,
+      "peak_vram_gb": 1.87
+    },
+    "task_a_joint_tree": {
+      "seconds": [
+        36,
+        33
+      ],
+      "peak_rss_gb": 2.8,
+      "peak_vram_gb": null
+    },
+    "task_a_no_history": {
+      "seconds": [
+        21,
+        17
+      ],
+      "peak_rss_gb": 4.13,
+      "peak_vram_gb": null
+    },
+    "task_a_no_weather": {
+      "seconds": [
+        16,
+        15
+      ],
+      "peak_rss_gb": 3.43,
+      "peak_vram_gb": null
+    },
+    "task_a_q95": {
+      "seconds": [
+        27,
+        27
+      ],
+      "peak_rss_gb": 2.76,
+      "peak_vram_gb": null
+    },
+    "task_b_climatology": {
+      "seconds": [
+        1,
+        1
+      ],
+      "peak_rss_gb": null,
+      "peak_vram_gb": null
+    },
+    "task_b_gru": {
+      "seconds": [
+        365,
+        376
+      ],
+      "peak_rss_gb": 7.89,
+      "peak_vram_gb": 1.97
+    },
+    "task_b_joint_tree": {
+      "seconds": [
+        86,
+        72
+      ],
+      "peak_rss_gb": 7.4,
+      "peak_vram_gb": null
+    },
+    "task_b_long_ladder": {
+      "seconds": [
+        111,
+        110
+      ],
+      "peak_rss_gb": 5.2,
+      "peak_vram_gb": null
+    },
+    "task_b_regional_ladder": {
+      "seconds": [
+        142,
+        141
+      ],
+      "peak_rss_gb": 3.59,
+      "peak_vram_gb": null
+    },
+    "task_b_regional_level": {
+      "seconds": [
+        172,
+        172
+      ],
+      "peak_rss_gb": 3.53,
+      "peak_vram_gb": null
+    },
+    "task_b_shared_ladder": {
+      "seconds": [
+        1300,
+        1592
+      ],
+      "peak_rss_gb": 7.05,
+      "peak_vram_gb": null
+    },
+    "task_b_shared_level": {
+      "seconds": [
+        150,
+        151
+      ],
+      "peak_rss_gb": 6.47,
+      "peak_vram_gb": null
+    }
+  },
+  "cold_run": {
+    "date": "2026-12-01",
+    "commit": "26ac0e3",
+    "setup": "fresh git clone, new virtual environment from requirements/cuda.txt + dev.txt, empty WORK and models/refit-v1; training-40c extracted by scripts/download_artifacts.py from the prepared archive; published 2022-2025 inputs copied",
+    "checks": {
+      "lint": "ok",
+      "tests": "106 passed, 1 skipped (needs the 2025 summer input, not copied)",
+      "sql_smoke": "ok"
+    },
+    "make_refit_seconds": 4804,
+    "peak_rss_gb": 8.49,
+    "tables_identical": "18/18",
+    "model_files_identical": "126/126",
+    "exported_config": "identical to the committed configs/inference_refit_v1.json"
+  }
+}
