@@ -18,7 +18,7 @@
       "A": {
         "cases": 294092,
         "issue_days": 365,
-        "cohort_sha256": "1ab762bcde40c809903d09c6f39989eb11f75cc7e5d688329372d0a5b30452cc",
+        "cohort_sha256": "68c61f94cdee3447d523134d913e89d2ad2dea8aa841444a103c073cf733f999",
         "score": {
           "refit": 54.557150988048576,
           "frozen": 54.88028757660769,
@@ -58,7 +58,7 @@
       "B": {
         "cases": 1809572,
         "issue_days": 365,
-        "cohort_sha256": "f500be802d6ab300e1e0b391bbea88e2771549a49beb3e25df8b992b4f931158",
+        "cohort_sha256": "5dc0404229fb638720430cb875314764b37c1dd9a5cdffee97b0d1353a575109",
         "score": {
           "refit": 73.51163123005036,
           "frozen": 73.44357398439811,
@@ -100,7 +100,7 @@
       "A": {
         "cases": 76004,
         "issue_days": 92,
-        "cohort_sha256": "3d440f8d1b6b1ddce40514b472a3a322c7706c4535eb8181ad2afdbf881e43a9",
+        "cohort_sha256": "2ebc9509a869db2e96885e5c69e9735eae6e5fed57b3f0d8502e8e85853cda5a",
         "score": {
           "refit": 54.06356991223866,
           "frozen": 54.44755051378578,
@@ -140,7 +140,7 @@
       "B": {
         "cases": 468552,
         "issue_days": 92,
-        "cohort_sha256": "d568550d8f6c01f87b2136565b30ee59864b58bb26d47772b38c49e0694b0675",
+        "cohort_sha256": "01f76d529dad714d3ec4830cc200b00d7d088f05184ebd59d0c82576bbdc00f8",
         "score": {
           "refit": 75.3002662969036,
           "frozen": 75.13421895123962,
@@ -182,7 +182,7 @@
       "A": {
         "cases": 218088,
         "issue_days": 273,
-        "cohort_sha256": "9e3e75e985053b3489e410065e170d11e61dcfe44c9a95b7d1b55325b038b777",
+        "cohort_sha256": "1f19b5787972b26485b4768ce8092b4fe8f780a04e2e83e878bfa3a3fe9c7e9b",
         "score": {
           "refit": 54.670436925978485,
           "frozen": 54.995123850066605,
@@ -222,7 +222,7 @@
       "B": {
         "cases": 1341020,
         "issue_days": 273,
-        "cohort_sha256": "98ef72847c977343b3f1c8f51b56c4cb84921d27958a85f8f23f53a57c1054a1",
+        "cohort_sha256": "0c99a44268205677a3f00792d1e2cddfd184830d7c574e7ad5ae74859670cff0",
         "score": {
           "refit": 72.76899816310178,
           "frozen": 72.75233174657718,
@@ -275,5 +275,6 @@
     },
     "note": "infer.py on data/inputs/input_2025_full, device cuda; the frozen file is byte-identical to an earlier frozen run on the same input"
   },
-  "role": "retrospective reproduction audit, pre-registered in configs/reproduction.json (replay_2025); run once; nothing was selected or changed from it"
+  "role": "retrospective reproduction audit, pre-registered in configs/reproduction.json (replay_2025); run once; nothing was selected or changed from it",
+  "cohort_sha256_note": "Recomputed in 1.3.1 with a text encoding of the case keys (outage_forecast.training.ensemble.replay.cohort_sha256). The 1.3.0 values hashed key records whose string fields are Python objects, so they held memory addresses and were not reproducible. A full rerun of the replay with the 1.3.1 code matched every other field of this record."
 }
