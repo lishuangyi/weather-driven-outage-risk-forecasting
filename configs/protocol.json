@@ -54,7 +54,17 @@
     ],
     "use": "one retrospective replay, after every new member, feature, hyper-parameter, weight, threshold and decision of this round is locked; the old version's published settings may be read",
     "batch": "new candidates, the frozen v1.0.0 control and the full regression after the scoring fixes in one locked batch, with a fixed input snapshot and request set",
-    "independent_test": "a future window named in advance, with truth available and not used in development"
+    "independent_test": "a future window named in advance, with truth available and not used in development",
+    "independent_test_2026": {
+      "named": "2026-12-02, by the owner, before any 2026 outage, weather or radar data was read by this project",
+      "window": [
+        "2026-01-01",
+        "2027-01-01"
+      ],
+      "role": "blind test of the generalization round: candidates, controls (re-fit v1, frozen v1.0.0, persistence), features, weights, thresholds and the evaluation code are committed before any 2026 data is downloaded; scored once",
+      "truth": "EAGLE-I counts for 2026 once published; the same replay assumptions as configs/protocol.json labels; coverage reported",
+      "status": "not read (the pinned EAGLE-I v4 archive ends in 2025; the training inventory found no 2026 data)"
+    }
   },
   "reporting": {
     "same_keys": "every candidate, the direct control and persistence on the same request keys and the same truth snapshot",

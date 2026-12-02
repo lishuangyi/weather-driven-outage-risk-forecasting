@@ -29,8 +29,7 @@ make refit                                                    # = bash scripts/r
 python infer.py --input-dir data/inputs/input_2025_full --output out/refit_2025.csv --config configs/inference_refit_v1.json
 ```
 
-The `training-40c` asset (99 MB, with a `NOTICE.md` of sources and licences) belongs to release v1.3.0, which is
-prepared but not yet published; until then the inputs need a local build of the data pipeline. CPU users can
+The `training-40c` asset (99 MB, with a `NOTICE.md` of sources and licences) belongs to release v1.3.0. CPU users can
 download the re-fitted models instead of fitting them (`download_artifacts.py refit-models`). `make refit` needs a CUDA GPU (6 GB was enough; the GRU fits peaked at 2 GB), about 9 GB of RAM
 and 10 GB of disk. On an i7-9750H with an RTX 2060 the 18 tables took 46 min and the 14 fits 42–46 min (80 min in one cold run).
 Table and fit steps write a JSON receipt (rows, seconds, peak memory, SHA-256) and are skipped when their receipt
@@ -168,4 +167,4 @@ prediction files and of the inputs).
 | member diagnostics against the frozen weights | reported above |
 | ensemble scores on 2025, one locked run | reported above |
 | numerical identity with the frozen weights | not reached; not a goal (training-time weather not recovered) |
-| run from a clean checkout | cold run in a fresh clone reproduced every file (with the prepared archive); public download pending until release v1.3.0 is published |
+| run from a clean checkout | cold run in a fresh clone reproduced every file; inputs and re-fitted models published in release v1.3.0 |

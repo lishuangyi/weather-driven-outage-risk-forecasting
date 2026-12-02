@@ -51,11 +51,11 @@ Three entry points:
   [docs/MISSING_INPUTS.md](docs/MISSING_INPUTS.md)). Its outputs are reproducible from the released weights; the
   experiment code that trained it is not included.
 - **Re-fit of the v1 ensemble** (`make refit`, GPU): rebuilds all 14 members from the public 2022–2024 inputs with
-  the recovered recipes and writes `configs/inference_refit_v1.json`. Two builds on one machine gave byte-identical
-  models. Its outputs differ from the frozen weights (the training-time weather was not recovered); in a
+  the recovered recipes and writes `configs/inference_refit_v1.json` (inputs: `download_artifacts.py training
+  training-40c`). Repeated builds, including a cold run from a fresh clone, gave byte-identical models on one
+  machine. Its outputs differ from the frozen weights (the training-time weather was not recovered); in a
   retrospective 2025 replay it scores 54.56 / 73.51 against 54.88 / 73.44 for the frozen ensemble, whose members and
-  weights it inherits ([docs/REPRODUCTION.md](docs/REPRODUCTION.md)). The 40-county training inputs are not yet a
-  release asset.
+  weights it inherits ([docs/REPRODUCTION.md](docs/REPRODUCTION.md)).
 - **Training from scratch** (`make train`): the reference trainer, one XGBoost model per task on the SQL training
   table ([docs/TRAINING.md](docs/TRAINING.md)).
 
@@ -183,9 +183,23 @@ docs/                  model, data, SQL, training, results, model card; diagrams
 
 ## Background, data and licence
 
-This project started as my entry to Huawei TechArena 2026 (Topic 2, Challenge 2), which placed third. This repository is an independent,
+This project started as my entry to Huawei TechArena 2026 (Topic 2, Challenge 2). This repository is an independent,
 cleaned-up version, and no challenge materials are included. Code and models are by
 [@lishuangyi](https://github.com/lishuangyi).
 
-Data: EAGLE-I (ORNL, CC BY 4.0), NOAA HRRR and MRMS (public domain), US Census TIGER/Line (public domain). See
-[DATA_LICENSES.csv](DATA_LICENSES.csv). The code is licensed under the [MIT licence](LICENSE).
+### Data sources
+
+Every input is public. The released inputs and models are derived from these sources:
+
+| Source | Provider and licence | Used for | In the release assets |
+|---|---|---|---|
+| [EAGLE-I county outage records v4](https://doi.org/10.6084/m9.figshare.24237376) | Oak Ridge National Laboratory, CC BY 4.0 (© ORNL) | outage history and truth | aggregated to county × 15-minute counts (input directories; `training-40c` for 40 counties) |
+| [NOAA HRRR](https://mesowest.utah.edu/html/hrrr/) (HRRR-Zarr archive, `s3://hrrrzarr`) | NOAA / University of Utah, public domain | weather forecasts | county-polygon statistics of 14 variables |
+| [NOAA MRMS](https://registry.opendata.aws/noaa-mrms-pds/) composite reflectivity (`s3://noaa-mrms-pds`) | NOAA, public domain | radar exposure | county frame statistics every 10 minutes |
+| [US Census TIGER/Line 2025 counties](https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/) | US Census Bureau, public domain | county polygons | not shipped; used to aggregate the grids |
+| Customer denominators (40 counties) | recorded constants of this project (`configs/inference.json`) | outage share | `mcc` tables of the input directories and `training-40c` |
+
+Changes to EAGLE-I: aggregation to county × 15-minute counts, deduplication, selection of counties and years,
+Parquet conversion; values otherwise unchanged. The `training-40c` archive carries a `NOTICE.md` with the same
+credits. Details: [docs/DATA.md](docs/DATA.md) and [DATA_LICENSES.csv](DATA_LICENSES.csv). The code is licensed
+under the [MIT licence](LICENSE).

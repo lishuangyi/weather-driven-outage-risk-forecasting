@@ -1,7 +1,6 @@
 {
   "repository": "lishuangyi/weather-driven-outage-risk-forecasting",
   "release": "v1.3.0",
-  "status": "prepared locally; the assets are downloadable once the v1.3.0 release is published",
   "assets": [
     {
       "name": "training-40c-2022-2024.tar",
