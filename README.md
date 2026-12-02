@@ -159,8 +159,9 @@ Two checks need local data and are skipped in CI: full-window parity (June–Aug
 ## Project structure
 
 ```
-src/outage_forecast/   inference package; warehouse.py (SQL runner), reference.py (trainer), evaluation.py, calibration.py,
-                       alerts.py, run_report.py
+src/outage_forecast/   inputs.py → features/ → tasks/ (members, blend, fallbacks) → models/ (backend) → output.py, pipeline.py;
+                       reproduce/ (re-fit), reference.py (trainer), warehouse.py (SQL), evaluation.py, calibration.py,
+                       alerts.py, run_report.py (docs/ARCHITECTURE.md)
 sql/                   bronze/ silver/ gold/ scoring/ events/ analysis/ (DuckDB)
 configs/               runtime configuration (feature schemas, member weights, fallbacks, model SHA-256); benchmark spec
 artifacts/             release manifest, run report, training report, bootstrap results
@@ -172,7 +173,7 @@ docs/                  model, data, SQL, training, results, model card; diagrams
 
 ## Documentation
 
-[Model card](docs/MODEL_CARD.md) · [Results](docs/RESULTS.md) · [Model](docs/MODEL.md) ·
+[Model card](docs/MODEL_CARD.md) · [Results](docs/RESULTS.md) · [Model](docs/MODEL.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [Temporal correctness](docs/TEMPORAL_CORRECTNESS.md) · [Missing inputs](docs/MISSING_INPUTS.md) ·
 [SQL warehouse](docs/SQL.md) · [Training](docs/TRAINING.md) · [Data](docs/DATA.md) · [Demo](docs/DEMO.md) ·
 [Roadmap](docs/ROADMAP.md)
