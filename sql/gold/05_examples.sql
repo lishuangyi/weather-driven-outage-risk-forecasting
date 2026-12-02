@@ -1,7 +1,7 @@
 -- Gold: one model-ready row per (task, county, issue, target).
 --   gold.features  every feature known at the issue time, no label: the prediction input of the reference model
 --   gold.examples  the same rows with the final label (truth_x; NULL when the truth is unavailable): the training table
---                  of outage_forecast.reference; a training cut-off C replaces the label by gold.labels_as_of(C)
+--                  of outage_forecast.training.reference; a training cut-off C replaces the label by gold.labels_as_of(C)
 CREATE OR REPLACE TABLE gold.features AS
 SELECT k.task, k.county, k.issue_s, k.target_s,
        -- forecast set-up and calendar (UTC; the county index lets the trees learn local time and climate)

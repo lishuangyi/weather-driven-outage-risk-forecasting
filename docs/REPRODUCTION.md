@@ -16,7 +16,7 @@ below). The frozen v1.0.0 stays the reference model; the re-fit is a separate, v
 ## Run it
 
 ```bash
-python -m pip install -r requirements/cuda.txt -r requirements/dev.txt && python -m pip install -e . --no-deps
+make setup-cuda && source .venv/bin/activate                 # uv: pinned CUDA 12.8 closure in .venv
 python scripts/download_artifacts.py training full-2025      # 2022-2024 inputs (weather of all 40 counties) + 2025
 python scripts/download_artifacts.py training-40c            # 40-county outages, radar, denominators (release v1.3.0)
 # or build them from the outputs of the data pipeline (DATA.md):
@@ -25,7 +25,7 @@ for y in 2022 2023 2024; do
     --outages <work>/eaglei_counts_$((y-1)).parquet <work>/eaglei_counts_$y.parquet --radar <work>/radar_series_$y.parquet \
     --out data/training/training_$y
 done
-make refit                                                    # = bash scripts/reproduce_v1.sh
+make refit                                                    # = bash scripts/refit_v1.sh
 python infer.py --input-dir data/inputs/input_2025_full --output out/refit_2025.csv --config configs/inference_refit_v1.json
 ```
 
@@ -38,9 +38,9 @@ exists, so an interrupted run resumes; skipping does not re-check the output fil
 | Step | What it does | Code |
 |---|---|---|
 | training inputs | 40-county EAGLE-I counts from 1 January of the previous year, MRMS county statistics, the 40 denominators of `configs/inference.json` | `data_pipeline/assemble_inputs.py --training` |
-| tables | 6 training tables per year (Task A main, full-path, input dropout, GRU sequences; Task B main, GRU sequences) with the feature code of inference and the training-time semantics recovered from the archived code | `reproduce table` |
-| members | 14 fits: 5 Task A boosters, 2 GRUs, the Task B joint tree, 5 Task B no-radar families (116 boosters), climatology | `reproduce fit` |
-| export | copies the new model files to `models/refit-v1/` and writes `configs/inference_refit_v1.json` with their SHA-256; members, blend weights, routing and the pinned constants are inherited from `configs/inference.json`, never re-selected | `reproduce export` |
+| tables | 6 training tables per year (Task A main, full-path, input dropout, GRU sequences; Task B main, GRU sequences) with the feature code of inference and the training-time semantics recovered from the archived code | `training.ensemble table` |
+| members | 14 fits: 5 Task A boosters, 2 GRUs, the Task B joint tree, 5 Task B no-radar families (116 boosters), climatology | `training.ensemble fit` |
+| export | copies the new model files to `models/refit-v1/` and writes `configs/inference_refit_v1.json` with their SHA-256; members, blend weights, routing and the pinned constants are inherited from `configs/inference.json`, never re-selected | `training.ensemble export` |
 
 Recipes, the recovered training-time semantics and every assumption are in
 [`configs/reproduction.json`](../configs/reproduction.json). Training labels are 2022–2024 only; 2025 is never read
@@ -58,6 +58,12 @@ A cold run then started from a fresh clone (commit `26ac0e3`) with a new virtual
 8.5 GB RAM) and reproduced all 18 tables, all 126 model files and the committed `configs/inference_refit_v1.json`
 byte for byte; lint, tests and the SQL smoke test passed.
 Stack: NVIDIA driver 621.40, CUDA 12.8, xgboost 3.4.1, torch 2.11.0+cu128, cupy 14.2.0, Python 3.12.13 under WSL2.
+Release 1.3.1 (environments built with uv, code split into modules) was checked the same way, with two more cold
+runs from fresh clones, each with an empty work directory: commit `12baa9d` (v1.3.0) in a uv environment with
+uv's Python 3.12.15, and commit `db039a6` (1.3.1 layout) set up by `make setup-cuda`. Each reproduced all 18
+tables, all 126 model files and the configuration committed at its own commit byte for byte (the two differ only
+in the description string). The 1.3.1 run: `make refit` 88 min, peak 8.4 GB RAM; lint, the tests (111 passed,
+1 skipped) and the SQL smoke test passed.
 Other GPUs, drivers or package versions were not checked and may give slightly different models.
 
 ## What matches the frozen ensemble exactly
@@ -131,11 +137,13 @@ and do not test generalization.
 
 Pre-registered in `configs/reproduction.json` (`replay_2025`) and run once, after the re-fit was locked (commit
 `2dbbc78`, member diagnostics added in `10b9626`, the commit the replay ran at): `infer.py` on the full-year 2025 inputs with each configuration, then
-`python -m outage_forecast.reproduce replay`, which scores both files and persistence on the same request keys, truth
+`python -m outage_forecast.training.ensemble replay` (`outage_forecast.reproduce` until 1.3.0), which scores both files and persistence on the same request keys, truth
 and evaluator. Intervals: paired block bootstrap, 7 consecutive issue days per block, drawn separately inside each
 window segment, 2,000 resamples, seed 0, 95 % percentile interval, challenge score recomputed on every resample
 ([`artifacts/reproduction/replay_2025.json`](../artifacts/reproduction/replay_2025.json), with the SHA-256 of both
-prediction files and of the inputs).
+prediction files and of the inputs). In 1.3.1 the replay was rerun once with the same files, only to check the
+new cohort digest: every score and interval matched this record, and only the six `cohort_sha256` values were
+replaced (the old ones hashed memory addresses; see `cohort_sha256_note` in the record).
 
 | Window (role in the development of v1.0.0) | Task | Re-fit | Frozen | Persistence | Re-fit − frozen [95 % interval] | Re-fit − persistence | Frozen − persistence |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -167,4 +175,4 @@ prediction files and of the inputs).
 | member diagnostics against the frozen weights | reported above |
 | ensemble scores on 2025, one locked run | reported above |
 | numerical identity with the frozen weights | not reached; not a goal (training-time weather not recovered) |
-| run from a clean checkout | cold run in a fresh clone reproduced every file; inputs and re-fitted models published in release v1.3.0 |
+| run from a clean checkout | cold runs in fresh clones (pip and uv environments) reproduced every file; inputs and re-fitted models published in release v1.3.0 |

@@ -14,15 +14,15 @@ from datetime import datetime, timezone
 import numpy as np
 import polars as pl
 
-from . import sequence
-from .features import history as hist
-from .features.radar import RX
-from .features.weather import add_process_features, task_b_weather
-from .model_store import feature_matrix
-from .tree_heads import combine
+from ..features import history as hist
+from ..features.radar import RX
+from ..features.weather import add_process_features, task_b_weather
+from ..models.matrix import feature_matrix
+from ..models.tree_heads import combine
+from .result import NativePrediction
 
 
-def tree_system(frame: pl.DataFrame, store, config) -> np.ndarray:
+def tree_system(frame: pl.DataFrame, models, config) -> np.ndarray:
     """Five-member tree system for rows without radar (frame sorted by county, issue, lead)."""
     system = config['task_b']['radar_missing']
     f = frame.with_columns(*[pl.lit(np.nan, dtype=pl.Float64).alias(k) for k in RX])
@@ -39,7 +39,7 @@ def tree_system(frame: pl.DataFrame, store, config) -> np.ndarray:
             if not rows.any():
                 continue
             x = feature_matrix(source.filter(pl.Series(rows)), family['features'])
-            raw = {head: store.tree(spec['path'], x) for head, spec in heads.items()}
+            raw = {head: models.tree(spec['path'], x) for head, spec in heads.items()}
             out[rows] = combine(family['design'], raw, persistence[rows], family['constants'][region],
                                 config['constants']['up_ladder'], config['constants']['level_ladder'])
         p[name] = out
@@ -62,9 +62,17 @@ def climatology(frame: pl.DataFrame, config) -> np.ndarray:
                      for c, t in zip(frame['county'], frame['target'])])
 
 
-def predict(frame: pl.DataFrame, tables, history: hist.OutageHistory, radar, store, config, diag=None) -> tuple[np.ndarray, pl.DataFrame]:
-    """frame: Task B native rows sorted by (county, issue, lead_minutes). Returns the predicted proportions (float64) and
-    the frame with its weather columns filled (same row order)."""
+def predict_native(frame: pl.DataFrame, tables, history, radar, models, config, diag=None) -> NativePrediction:
+    """frame: Task B native rows sorted by (county, issue, lead_minutes); models: a models.store.ModelBackend."""
+    p, frame = predict(frame, tables, history, radar, models, config, diag)
+    anchors = frame.group_by('county', 'issue').agg(pl.col('persistence').first().alias('anchor'))
+    return NativePrediction(frame.select('county', 'issue', 'lead_minutes').with_columns(pl.Series('p', np.asarray(p, np.float64))),
+                            anchors)
+
+
+def predict(frame: pl.DataFrame, tables, history: hist.OutageHistory, radar, models, config, diag=None) -> tuple[np.ndarray, pl.DataFrame]:
+    """Predicted proportions (float64) of the native rows of frame, and the frame with its weather columns filled (same
+    row order)."""
     spec = config['task_b']
     q95 = config['constants']['q95']
     frame = task_b_weather(frame, tables.weather, config.county_order, config.region_of)
@@ -80,24 +88,34 @@ def predict(frame: pl.DataFrame, tables, history: hist.OutageHistory, radar, sto
     no_radar = np.array([not rx[g]['rx_cov24'] > 0 for g in row_keys])
 
     members = spec['members']
-    model, norm = store.network('task_b')
-    gru = sequence.predict(model, norm, frame, raw, 15, 24, config, store.device, q95)
+    gru = models.gru('task_b', frame, raw, 15, 24, q95)
+    record = diag.member if diag is not None and diag.keep_members else None
+    if record:
+        record('B', 'gru', frame, gru)
     w_tree, w_gru = members['joint_tree']['weight'], members['gru']['weight']
     main = np.empty(frame.height)
     if (~no_radar).any():  # float32 throughout, as the reference mixture
         f = add_process_features(frame.filter(pl.Series(~no_radar)))
         f = f.with_columns(*[pl.Series(k, np.array([rx[g][k] for g in zip(f['county'], f['issue'])], np.float64)) for k in RX])
-        joint = np.clip(store.tree(members['joint_tree']['path'], feature_matrix(f, config.features('task_b_joint_tree'))) / 1000, 0, 1)
+        joint = np.clip(models.tree(members['joint_tree']['path'], feature_matrix(f, config.features('task_b_joint_tree'))) / 1000, 0, 1)
+        if record:
+            record('B', 'joint_tree', f, joint)
         main[~no_radar] = 0 + w_tree * joint + w_gru * gru[~no_radar]
     if no_radar.any():  # tree system output is float64
-        system = tree_system(frame.filter(pl.Series(no_radar)), store, config)
+        rows = frame.filter(pl.Series(no_radar))
+        system = tree_system(rows, models, config)
+        if record:
+            record('B', 'radar_missing', rows, system)
         main[no_radar] = 0 + w_tree * system + w_gru * gru[no_radar]
 
     no_history = np.nan_to_num(frame['hist_available'].to_numpy(), nan=0.) <= 0
     out = np.empty(frame.height)
     out[~no_history] = main[~no_history]
     if no_history.any():
-        out[no_history] = climatology(frame, config)[no_history]
+        fallback = climatology(frame, config)
+        if record:
+            record('B', 'history_missing', frame, fallback)
+        out[no_history] = fallback[no_history]
     if diag is not None:  # observation only; Diagnostics never raises
         diag.task_b(frame, no_history, no_radar)
     return np.clip(out, 0, 1), frame

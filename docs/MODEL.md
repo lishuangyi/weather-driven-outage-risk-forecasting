@@ -26,7 +26,7 @@ Feature code: `src/outage_forecast/features/` (`history.py`, `weather.py`, `rada
 
 | File | Model | Role |
 |---|---|---|
-| `task_a/gru/weights.pt`, `task_a/gru/normalizer.npz` | GRU history network (`networks.py`) | Task A member, weight 0.4 |
+| `task_a/gru/weights.pt`, `task_a/gru/normalizer.npz` | GRU history network (`models/networks.py`) | Task A member, weight 0.4 |
 | `task_a/joint_tree.ubj` | XGBoost, Tweedie, 226 inputs (weather, run-averaged lags, event features, radar) | Task A member, weight 0.4 |
 | `task_a/q95_tail.ubj` | XGBoost classifier P(x ≥ Q95), mixed as (1 − p)·μ0 + p·μ1 | Task A member, weight 0.2 |
 | `task_a/fallback_no_radar_event_tree.ubj` | XGBoost, 194 inputs | replaces the joint tree without radar |
@@ -34,7 +34,7 @@ Feature code: `src/outage_forecast/features/` (`history.py`, `weather.py`, `rada
 | `task_a/fallback_no_history.ubj` | XGBoost, 185 inputs, trained with masked inputs | Task A without outage history |
 | `task_b/gru.pt` | GRU history network (checkpoint with schema and normalisers) | Task B member, weight 0.5 |
 | `task_b/joint_tree_tweedie.ubj` | XGBoost, Tweedie, 192 inputs (weather, process features, radar) | Task B member, weight 0.5 |
-| `task_b/fallback_no_radar/<family>/<region>/<head>.ubj` | five tree families, 116 boosters: shared / regional ladder and level heads, long-lead ladder (`tree_heads.py`) | replaces the joint tree without radar |
+| `task_b/fallback_no_radar/<family>/<region>/<head>.ubj` | five tree families, 116 boosters: shared / regional ladder and level heads, long-lead ladder (`models/tree_heads.py`) | replaces the joint tree without radar |
 | `task_b/fallback_no_history_climatology.json` | monthly median outage share per county | Task B without outage history |
 
 Predictions are `clip(Σ weight × member, 0, 1)`. Task B is predicted on 15-minute leads and held over each 5-minute

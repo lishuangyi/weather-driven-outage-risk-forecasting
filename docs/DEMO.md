@@ -9,6 +9,7 @@
 5. local score with the challenge formula, and forecast-against-observation charts.
 
 ```bash
+source .venv/bin/activate                                   # environment from make setup
 python demo/run_demo.py --data data/inputs/input_2025 --start 2025-07-08 --end 2025-07-15 --counties Harris --out out/demo
 python demo/run_demo.py --data data/inputs/input_2025 --start 2025-07-08 --tasks B          # one day, Task B only
 python demo/run_demo.py --data data/inputs/input_2024_full --start 2024-07-08 --end 2024-07-12 --generate-requests
@@ -27,7 +28,7 @@ python demo/run_demo.py --check-only                                            
 | `--device cpu\|cuda` | default: CUDA when available |
 
 The tool never changes a prediction or an input file. `notebooks/demo.ipynb` runs the same tool from Jupyter
-(`pip install -r requirements/notebook.txt`) and shows the scores and charts inline.
+(`uv pip install --python .venv/bin/python -r requirements/notebook.txt`) and shows the scores and charts inline.
 
 Two developer checks build on it: `demo/check_summary.py` renders the summary page for several selections, and
 `demo/check_months.py` scores every month of a year.

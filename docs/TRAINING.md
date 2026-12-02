@@ -6,13 +6,14 @@ spans many scripts and caches and is not part of this repository. There are two 
 - **Re-fit of the v1 ensemble** (`make refit`): every member of the frozen ensemble rebuilt from the public inputs
   with the recovered recipes; two builds on one machine gave identical files; the outputs differ from the frozen
   weights by measured amounts ([REPRODUCTION.md](REPRODUCTION.md)).
-- **Reference trainer** (this page): `outage_forecast.reference`, a clean replacement that you can run end to end:
+- **Reference trainer** (this page): `outage_forecast.training.reference`, a clean replacement that you can run end to end:
   one feature table, one fixed recipe and a chronological protocol.
 
 ```bash
+source .venv/bin/activate                                   # environment from make setup
 python scripts/download_artifacts.py training full-2025     # 2022–2025 full-year inputs (≈1.1 GB)
 make train                                                  # ≈3 min on a GPU; writes models/reference/
-python -m outage_forecast.reference predict --input-dir data/inputs/input_2025 --output out/reference.csv
+python -m outage_forecast.training.reference predict --input-dir data/inputs/input_2025 --output out/reference.csv
 ```
 
 The saved models are in release v1.2.0 (`python scripts/download_artifacts.py reference`). The full training report,
