@@ -58,6 +58,11 @@ A cold run then started from a fresh clone (commit `26ac0e3`) with a new virtual
 8.5 GB RAM) and reproduced all 18 tables, all 126 model files and the committed `configs/inference_refit_v1.json`
 byte for byte; lint, tests and the SQL smoke test passed.
 Stack: NVIDIA driver 621.40, CUDA 12.8, xgboost 3.4.1, torch 2.11.0+cu128, cupy 14.2.0, Python 3.12.13 under WSL2.
+Release 1.3.1 (environments built with uv, code split into modules) was checked the same way, with two more cold
+runs from fresh clones, each with an empty work directory: commit `12baa9d` (v1.3.0) in a uv environment with
+uv's Python 3.12.15, and commit `db039a6` (1.3.1 layout) set up by `make setup-cuda`. Both reproduced all 18
+tables, all 126 model files and the committed configuration byte for byte (the 1.3.1 run: `make refit` 88 min,
+peak 8.4 GB RAM; lint, 111 tests and the SQL smoke test passed).
 Other GPUs, drivers or package versions were not checked and may give slightly different models.
 
 ## What matches the frozen ensemble exactly
@@ -167,4 +172,4 @@ prediction files and of the inputs).
 | member diagnostics against the frozen weights | reported above |
 | ensemble scores on 2025, one locked run | reported above |
 | numerical identity with the frozen weights | not reached; not a goal (training-time weather not recovered) |
-| run from a clean checkout | cold run in a fresh clone reproduced every file; inputs and re-fitted models published in release v1.3.0 |
+| run from a clean checkout | cold runs in fresh clones (pip and uv environments) reproduced every file; inputs and re-fitted models published in release v1.3.0 |
