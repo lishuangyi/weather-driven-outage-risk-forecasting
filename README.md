@@ -5,17 +5,33 @@
 ![uv](https://img.shields.io/badge/env-uv-blueviolet)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-This project forecasts the share of customers without power in five US counties. Task A forecasts 48 hours ahead,
-hourly. Task B forecasts 6 hours ahead, every 5 minutes. Each forecast is then mapped to a grid-supply risk for four
-AI data-center power architectures (ARC01–ARC04). All inputs are public: EAGLE-I outage records, NOAA HRRR weather
-forecasts and NOAA MRMS radar.
+**Will the power go out in the next 48 hours?** This project forecasts the share of customers without power in five
+US counties, and turns each forecast into a power-supply risk for AI data centers. It began as a team entry to Huawei
+Tech Arena 2026, which took **3rd place** 🥉.
 
-The software release is **v1.3.1**: it runs with uv, the code is modular, and the CPU and CUDA setups are pinned.
-Inference uses the published model weights, which `make models` downloads. The data years have fixed roles:
+![48-hour forecasts against observed outages, Wayne County (Detroit), 26–30 June 2025](docs/assets/event_wayne_2025-06.png)
 
-- 2022–2024: training;
-- 2025: selection and retrospective evaluation;
-- 2026: a sealed blind-test window that has not been read.
+*One selected storm: Wayne County (Detroit), June 2025. The forecast issued about a day before the peak (orange)
+already rises into the risk band (yellow), but underestimates how bad the storm gets.*
+
+**Does it beat "nothing will change"?** Yes, on both tasks. Scores run from 0 to 100, higher is better:
+
+| 2025 data | 48 hours ahead (Task A) | 6 hours ahead (Task B) |
+|:--|:--|:--|
+| June–August, also used to select the model | **54.45** vs 38.69 | **75.13** vs 65.88 |
+| Other nine months | **55.00** vs 46.92 | **72.75** vs 66.59 |
+
+These are local scores computed with the challenge formula, not certified by the organisers.
+[Details and uncertainty](#results)
+
+**In short**
+
+- **Inputs, all public:** EAGLE-I outage records, NOAA HRRR weather forecasts and NOAA MRMS radar
+- **Model:** a GRU network blended with XGBoost trees, using only data available at forecast time
+- **Output:** hourly forecasts for 48 hours, 5-minute forecasts for 6 hours, and a risk for four data-center power
+  architectures (ARC01–ARC04)
+- **Data years:** 2022–2024 for training, 2025 for selection and retrospective evaluation, 2026 sealed and not read
+- **Run it:** release v1.3.1 with published weights. [Install](#install), then `make models data predict`
 
 **Contents:** [How it works](#how-the-forecaster-works) · [Install](#install) · [Project layout](#project-layout) ·
 [Use](#use) · [Results](#results) · [Scoring](#how-the-score-is-computed) ·
