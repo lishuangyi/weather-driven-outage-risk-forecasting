@@ -9,17 +9,20 @@
 US counties, and turns each forecast into a power-supply risk for AI data centers. It began as a team entry to Huawei
 Tech Arena 2026, which took **3rd place** 🥉.
 
-![48-hour forecasts against observed outages, Wayne County (Detroit), 26–30 June 2025](docs/assets/event_wayne_2025-06.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-storm-dark.svg">
+  <img src="docs/assets/readme-storm-light.svg" alt="Share of customers without power in Wayne County (Detroit), 26 to 29 June 2025: the forecast issued on 27 June rises above the data-center risk thresholds but peaks at 0.35%, while the observed peak is 2.6%" width="100%">
+</picture>
 
 *One selected storm: Wayne County (Detroit), June 2025. The forecast issued about a day before the peak (orange)
 already rises into the risk band (yellow), but underestimates how bad the storm gets.*
 
-**Does it beat "nothing will change"?** Yes, on both tasks. Scores run from 0 to 100, higher is better:
+**Does it beat "nothing will change"?** Yes, on both tasks:
 
-| 2025 data | 48 hours ahead (Task A) | 6 hours ahead (Task B) |
-|:--|:--|:--|
-| June–August, also used to select the model | **54.45** vs 38.69 | **75.13** vs 65.88 |
-| Other nine months | **55.00** vs 46.92 | **72.75** vs 66.59 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-scores-dark.svg">
+  <img src="docs/assets/readme-scores-light.svg" alt="Challenge score on 2025 data, no-change forecast vs this model. 48 hours ahead: 38.69 vs 54.45 in June to August and 46.92 vs 55.00 in the other nine months. 6 hours ahead: 65.88 vs 75.13 and 66.59 vs 72.75" width="100%">
+</picture>
 
 These are local scores computed with the challenge formula, not certified by the organisers.
 [Details and uncertainty](#results)
@@ -28,8 +31,8 @@ These are local scores computed with the challenge formula, not certified by the
 
 - **Inputs, all public:** EAGLE-I outage records, NOAA HRRR weather forecasts and NOAA MRMS radar
 - **Model:** a GRU network blended with XGBoost trees, using only data available at forecast time
-- **Output:** hourly forecasts for 48 hours, 5-minute forecasts for 6 hours, and a risk for four data-center power
-  architectures (ARC01–ARC04)
+- **Output:** hourly forecasts for 48 hours (Task A), 5-minute forecasts for 6 hours (Task B), and a risk for four
+  data-center power architectures (ARC01–ARC04)
 - **Data years:** 2022–2024 for training, 2025 for selection and retrospective evaluation, 2026 sealed and not read
 - **Run it:** release v1.3.1 with published weights. [Install](#install), then `make models data predict`
 
@@ -39,7 +42,13 @@ These are local scores computed with the challenge formula, not certified by the
 
 ## How the forecaster works
 
-![System overview: public archives, data pipeline, input tables, inference, DuckDB warehouse, XGBoost baseline, evaluation](docs/assets/diagram-system-overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-flow-dark.svg">
+  <img src="docs/assets/readme-flow-light.svg" alt="Outage history, weather forecasts and storm radar feed a GRU network and XGBoost trees; their blend gives outage forecasts for 48 hours and 6 hours, and each forecast becomes a supply risk for four power architectures" width="100%">
+</picture>
+
+The 48-hour blend also includes a small classifier for extreme values (the Q95 tail below). The data pipeline, the SQL
+warehouse and the baseline are drawn in [ARCHITECTURE](docs/ARCHITECTURE.md).
 
 Every feature at issue time T reads only rows that were available by T. The ensemble has two families of models:
 
@@ -254,7 +263,8 @@ replaced ([ARCHITECTURE](docs/ARCHITECTURE.md)).
   ```
 - **Regenerate the benchmarks:** `make report` re-scores every evaluation in `configs/benchmark.json`. It needs all
   the input and prediction files that the spec lists. It then regenerates the text blocks in this README and the
-  tables in the docs. To redraw the chart, run `python docs/diagrams/build_diagrams.py --png`.
+  tables in the docs. To redraw the README figures, run
+  `python docs/diagrams/build_readme_figures.py --storm` after `make models data predict`.
 - **Rebuild the inputs from the public archives:**
 
   ```bash
@@ -266,8 +276,6 @@ replaced ([ARCHITECTURE](docs/ARCHITECTURE.md)).
   [DATA](docs/DATA.md) have the details.
 
 ## Results
-
-![Challenge score on 2025, ensemble vs persistence: Task A 54.45 vs 38.69 (June–August) and 55.00 vs 46.92 (other 9 months); Task B 75.13 vs 65.88 and 72.75 vs 66.59](docs/assets/diagram-scores.png)
 
 These are local scores computed with the challenge formula described [below](#how-the-score-is-computed). The
 challenge organisers have not certified them. Each score sits next to persistence, which holds the latest
@@ -306,8 +314,8 @@ Truth exists for 83.9 % (Task A) and 86.1 % (Task B) of the 2025 requests. Rocki
 The windows are defined by UTC issue time. Every number in this section comes from a versioned run report,
 [artifacts/runs/benchmark.json](artifacts/runs/benchmark.json), and from the bootstrap files it links. The report
 records the commit and the SHA-256 of every input, model and prediction file. The text blocks are generated from it,
-and a test fails when they disagree. The chart reads the same score fields
-(`python docs/diagrams/build_diagrams.py --png`).
+and a test fails when they disagree. The score chart at the top reads the same
+fields (`python docs/diagrams/build_readme_figures.py`).
 [docs/RESULTS.md](docs/RESULTS.md) has the full breakdowns:
 
 - by lead, county, architecture and month;

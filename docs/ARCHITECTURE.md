@@ -5,6 +5,8 @@ runs input tables → features → tasks (model members, blend, fallbacks) → o
 sit beside it and reuse the same feature code. This page maps the modules and shows how to swap or inspect each
 part. The tests in `tests/test_modules.py` run the swaps shown below.
 
+![System overview: public archives, data pipeline, input tables, inference, DuckDB warehouse, XGBoost baseline, evaluation](assets/diagram-system-overview.png)
+
 ## Inference
 
 ```
